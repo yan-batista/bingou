@@ -2,8 +2,15 @@ import { useEffect, useState } from 'react'
 import { emptyGrid, type Grid } from './engine'
 import { recognizeCard } from './ocr'
 import { Button } from './ui'
+import { Crop } from './Crop'
 
 export function CardReview({ image, onSave, onCancel }: { image: File | null; onSave: (g: Grid) => void; onCancel: () => void }) {
+  const [cropped, setCropped] = useState<Blob | null>(null)
+  if (image && !cropped) return <Crop image={image} onDone={setCropped} onCancel={onCancel} />
+  return <Review image={cropped} onSave={onSave} onCancel={onCancel} />
+}
+
+function Review({ image, onSave, onCancel }: { image: Blob | null; onSave: (g: Grid) => void; onCancel: () => void }) {
   const [grid, setGrid] = useState<Grid>(() => (image ? [] : emptyGrid(5, 5)))
   const [unsure, setUnsure] = useState<string[]>([])
   const [progress, setProgress] = useState(image ? 0 : 1)

@@ -24,7 +24,7 @@ export async function recognizeCard(image: Blob, onProgress: Progress): Promise<
     const { canvas, rows, cols } = await preprocess(image)
     // Cartela com grade: lê célula por célula. No modo de texto corrido, números colados viram uma "palavra" só.
     if (rows.length >= 2 && cols.length >= 2) {
-      const cells = trimEmptyEdges(await readCells(worker, canvas, rows, cols, onProgress), (c) => c.value === null)
+      const cells = trimEmptyEdges(await readCells(worker, canvas, rows, cols, onProgress), (c) => c.value === null, 0.5) // 0.5: rodapé lido como 1 dígito também sai
       if (cells.flat().filter((c) => c.value !== null).length >= (rows.length * cols.length) / 2) return toReading(cells)
     }
     return toReading(await readSparse(worker, canvas, onProgress))
@@ -48,13 +48,18 @@ async function readCells(worker: Worker, canvas: HTMLCanvasElement, rows: Span[]
         row.push({ value: prev, sure: true })
         continue
       }
-      // recua um pouco da borda para não pegar restos da moldura da célula
-      const ix = (right - left) * 0.06
-      const iy = (bottom - top) * 0.06
-      const rectangle = { left: Math.round(left + ix), top: Math.round(top + iy), width: Math.round(right - left - 2 * ix), height: Math.round(bottom - top - 2 * iy) }
-      const { data } = await worker.recognize(canvas, { rectangle })
-      // Baixa confiança ainda costuma acertar (ex.: resto de moldura ao lado do número): mantém e marca para conferir.
-      row.push({ value: toNumber(data.text), sure: data.confidence >= 50 })
+      // Recua da borda para não pegar a moldura, mas dígitos grandes encostam nela: tenta vários recuos e fica com o mais confiante.
+      let data = { text: '', confidence: -1 }
+      for (const f of [0.03, 0.06, 0.1]) {
+        const ix = (right - left) * f
+        const iy = (bottom - top) * f
+        const rectangle = { left: Math.round(left + ix), top: Math.round(top + iy), width: Math.round(right - left - 2 * ix), height: Math.round(bottom - top - 2 * iy) }
+        const r = (await worker.recognize(canvas, { rectangle })).data
+        if (r.confidence > data.confidence) data = r
+        if (data.confidence >= 85) break
+      }
+      // confiança ~0 é lixo (ex.: logo "FREE" lido como "4"): vira espaço livre.
+      row.push({ value: data.confidence < 10 ? null : toNumber(data.text), sure: data.confidence >= 50 })
     }
     grid.push(row)
   }
@@ -62,8 +67,9 @@ async function readCells(worker: Worker, canvas: HTMLCanvasElement, rows: Span[]
 }
 
 /** Tira linhas/colunas vazias das bordas (ex.: rodapé "222 Série" detectado como uma linha de células). */
-export function trimEmptyEdges<T>(grid: T[][], isEmpty: (t: T) => boolean): T[][] {
-  const empty = (cells: T[]) => cells.every(isEmpty)
+/** `maxEmpty`: fração de células vazias tolerada numa linha/coluna da borda (padrão 1 = só descarta as totalmente vazias). */
+export function trimEmptyEdges<T>(grid: T[][], isEmpty: (t: T) => boolean, maxEmpty = 1): T[][] {
+  const empty = (cells: T[]) => cells.filter(isEmpty).length >= cells.length * maxEmpty
   let g = grid
   while (g.length && empty(g[0])) g = g.slice(1)
   while (g.length && empty(g[g.length - 1])) g = g.slice(0, -1)

@@ -62,7 +62,7 @@ export function findCells(ink: number[]): Span[] {
   if (max === 0) return []
   const lines: Span[] = []
   ink.forEach((v, i) => {
-    if (v < max * 0.3) return
+    if (v < max * 0.2) return
     const last = lines.at(-1)
     if (last && i - last[1] <= 2) last[1] = i
     else lines.push([i, i])
