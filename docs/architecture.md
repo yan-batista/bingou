@@ -1,0 +1,675 @@
+# Bingou — Documento de Arquitetura Técnica
+
+**Versão:** 1.0  
+**Tipo:** Documento de arquitetura de software  
+**Produto:** Bingou — Assistente inteligente de bingo
+
+---
+
+# 1. Visão geral do projeto
+
+## 1.1. Objetivo
+
+O Bingou é um webapp que automatiza a conferência de cartelas de bingo.
+
+O usuário fotografa ou seleciona uma imagem de sua cartela. O sistema interpreta os números presentes na imagem, transforma a cartela em uma estrutura digital e acompanha automaticamente os números sorteados durante uma partida.
+
+O usuário informa os números sorteados e o Bingou verifica se eles aparecem em alguma de suas cartelas, marcando automaticamente as ocorrências.
+
+O objetivo principal é simplificar a experiência de jogar bingo, eliminando a necessidade de procurar manualmente cada número nas cartelas.
+
+## 1.2. Princípios arquiteturais
+
+A arquitetura deve seguir cinco princípios:
+
+1. **Offline-first:** o aplicativo deve funcionar mesmo sem conexão com a internet.
+2. **Persistência:** nenhuma informação da partida deve ser perdida por atualização da página, fechamento do navegador ou queda de conexão.
+3. **Sincronização:** os dados locais devem ser sincronizados automaticamente com o servidor quando houver conexão.
+4. **Privacidade:** imagens e informações das partidas devem ser armazenadas com segurança e removidas após 24 horas.
+5. **Simplicidade:** o usuário deve conseguir começar uma partida com poucos passos.
+
+# 2. Stack tecnológica
+
+| Camada                | Tecnologia                          | Responsabilidade                          |
+| --------------------- | ----------------------------------- | ----------------------------------------- |
+| Frontend              | React                               | Interface                                 |
+| Linguagem             | TypeScript                          | Tipagem e organização                     |
+| Estilização           | Tailwind CSS                        | Design responsivo                         |
+| Aplicação             | PWA                                 | Instalação e funcionamento offline        |
+| Persistência local    | IndexedDB                           | Dados e imagens offline                   |
+| Service Worker        | Workbox                             | Cache e recursos offline                  |
+| Backend               | Supabase                            | Infraestrutura de backend                 |
+| Banco de dados        | PostgreSQL                          | Partidas e cartelas                       |
+| Armazenamento         | Supabase Storage                    | Imagens das cartelas                      |
+| OCR                   | Tesseract.js ou visão computacional | Reconhecimento dos números                |
+| Rotinas agendadas     | Supabase Cron                       | Limpeza automática                        |
+| Processamento backend | Supabase Edge Functions             | Exclusão de arquivos e tarefas auxiliares |
+
+A arquitetura deve manter a lógica de reconhecimento de cartelas independente da lógica de conferência dos números.
+
+# 3. Arquitetura geral
+
+O sistema terá duas camadas principais de persistência:
+
+- Persistência local, utilizando IndexedDB.
+- Persistência remota, utilizando Supabase.
+
+O IndexedDB será a fonte de dados operacional durante uma partida. O Supabase será responsável pela persistência na nuvem e pela recuperação dos dados em outros acessos.
+
+## 3.1. Diagrama arquitetural
+
+```mermaid
+flowchart TD
+    A[Usuário] --> B[Bingou - React PWA]
+
+    B --> C[Captura de imagem]
+    B --> D[Gerenciador de partidas]
+    B --> E[Motor de conferência]
+
+    C --> F[OCR / Visão computacional]
+    F --> G[Validação da cartela]
+
+    G --> H[IndexedDB]
+    D --> H
+    E --> H
+
+    H <--> I[Serviço de sincronização]
+    I <--> J[Supabase]
+
+    J --> K[PostgreSQL]
+    J --> L[Supabase Storage]
+
+    M[Supabase Cron] --> N[Edge Function de limpeza]
+    N --> K
+    N --> L
+
+    O[Service Worker] --> B
+```
+
+# 4. Funcionamento do cadastro de cartelas
+
+## 4.1. Entrada da imagem
+
+O usuário poderá adicionar cartelas de duas maneiras:
+
+**Tirar foto:**
+
+- Abrir a câmera traseira do celular.
+- Fotografar a cartela.
+- Visualizar a imagem.
+- Confirmar ou refazer a fotografia.
+
+**Selecionar imagem:**
+
+- Abrir o seletor de arquivos.
+- Selecionar uma imagem da galeria.
+- Visualizar a imagem antes de processá-la.
+
+A aplicação deverá utilizar a API de seleção de arquivos do navegador, com suporte ao atributo `capture` para sugerir a câmera traseira.
+
+## 4.2. Processamento OCR
+
+Após a captura, o sistema deverá:
+
+1. Corrigir a orientação da imagem.
+2. Aplicar melhorias de contraste e nitidez quando necessário.
+3. Identificar a estrutura da cartela.
+4. Identificar os números.
+5. Mapear os números para suas respectivas posições.
+6. Construir uma representação digital da cartela.
+7. Solicitar confirmação do usuário.
+
+O reconhecimento não deve ser considerado definitivo sem validação.
+
+O usuário poderá corrigir manualmente qualquer número identificado incorretamente.
+
+## 4.3. Representação digital
+
+Uma cartela reconhecida deverá ser armazenada como uma estrutura JSON.
+
+Exemplo:
+
+```json
+{
+  "id": "card-uuid",
+  "rows": 5,
+  "columns": 5,
+  "numbers": [
+    [1, 16, 31, 46, 61],
+    [2, 17, 32, 47, 62],
+    [3, 18, null, 48, 63],
+    [4, 19, 34, 49, 64],
+    [5, 20, 35, 50, 65]
+  ]
+}
+```
+
+A estrutura deve permitir diferentes formatos de cartela, pois as regras e dimensões podem variar entre modalidades de bingo.
+
+# 5. Motor de conferência
+
+O motor de conferência é o núcleo funcional do Bingou.
+
+Ele será responsável por verificar os números informados pelo usuário em todas as cartelas cadastradas na partida.
+
+## 5.1. Fluxo de funcionamento
+
+1. O usuário informa um número.
+2. O sistema valida o número.
+3. Verifica se ele já foi informado anteriormente.
+4. Procura o número em todas as cartelas.
+5. Marca todas as ocorrências encontradas.
+6. Atualiza o progresso das cartelas.
+7. Registra o número sorteado.
+8. Exibe o resultado ao usuário.
+
+## 5.2. Exemplo de lógica
+
+```typescript
+function checkNumber(
+  number: number,
+  cards: BingoCard[],
+  drawnNumbers: number[],
+) {
+  if (drawnNumbers.includes(number)) {
+    return {
+      duplicate: true,
+      matches: [],
+    };
+  }
+
+  const matches = cards.flatMap((card) =>
+    card.numbers.flatMap((row, rowIndex) =>
+      row.flatMap((value, columnIndex) =>
+        value === number
+          ? [
+              {
+                cardId: card.id,
+                row: rowIndex,
+                column: columnIndex,
+              },
+            ]
+          : [],
+      ),
+    ),
+  );
+
+  return {
+    duplicate: false,
+    matches,
+  };
+}
+```
+
+O resultado deve ser armazenado localmente antes de qualquer tentativa de sincronização com o servidor.
+
+## 5.3. Recursos adicionais
+
+- Desfazer o último número informado.
+- Exibir os últimos números sorteados.
+- Identificar todas as cartelas que possuem determinado número.
+- Exibir quantos números foram encontrados.
+- Detectar condições de vitória.
+- Permitir diferentes regras de vitória.
+
+A conferência deverá ser realizada no dispositivo, sem depender de chamadas ao backend.
+
+# 6. Persistência local e funcionamento offline
+
+## 6.1. IndexedDB
+
+O IndexedDB será utilizado para manter os dados da partida no dispositivo.
+
+Ele deverá armazenar:
+
+- Identificação das partidas.
+- Imagens das cartelas.
+- Representação digital das cartelas.
+- Números sorteados.
+- Progresso de cada cartela.
+- Estado de sincronização.
+- Data de criação e expiração.
+- Operações pendentes de sincronização.
+
+Sugestão de stores:
+
+| Store        | Conteúdo            |
+| ------------ | ------------------- |
+| games        | Partidas            |
+| cards        | Cartelas            |
+| drawnNumbers | Números sorteados   |
+| images       | Imagens originais   |
+| syncQueue    | Operações pendentes |
+
+As imagens devem ser armazenadas como Blob, evitando conversões desnecessárias para Base64.
+
+## 6.2. Service Worker
+
+O Service Worker será responsável por disponibilizar os recursos necessários para abrir o Bingou sem internet.
+
+Deverá armazenar em cache:
+
+- Arquivos JavaScript.
+- Arquivos CSS.
+- Fontes.
+- Ícones.
+- Recursos estáticos.
+- Página inicial da aplicação.
+
+O cache de recursos estáticos deve ser separado do armazenamento das partidas.
+
+O Service Worker não será responsável por armazenar os dados do jogo. Essa responsabilidade pertence ao IndexedDB.
+
+## 6.3. Comportamento offline
+
+Quando a conexão cair:
+
+1. O Bingou continua acessível.
+2. As cartelas são carregadas do IndexedDB.
+3. O usuário continua informando números.
+4. O motor de conferência funciona normalmente.
+5. Os novos números são armazenados localmente.
+6. As alterações ficam pendentes de sincronização.
+
+Quando a conexão retornar:
+
+1. O aplicativo identifica que está online.
+2. Verifica as operações pendentes.
+3. Envia as alterações para o Supabase.
+4. Confirma as operações sincronizadas.
+5. Atualiza o estado local.
+
+O aplicativo não deve bloquear uma partida por falha de conexão.
+
+# 7. Backend e banco de dados Supabase
+
+O Supabase será responsável por manter a cópia remota dos dados.
+
+## 7.1. Estrutura de tabelas
+
+### games
+
+Armazena as partidas.
+
+| Campo      | Tipo        | Descrição                |
+| ---------- | ----------- | ------------------------ |
+| id         | UUID        | Identificador da partida |
+| created_at | TIMESTAMPTZ | Data de criação          |
+| expires_at | TIMESTAMPTZ | Data de expiração        |
+| status     | TEXT        | Estado da partida        |
+
+### cards
+
+Armazena as cartelas de cada partida.
+
+| Campo      | Tipo        | Descrição                    |
+| ---------- | ----------- | ---------------------------- |
+| id         | UUID        | Identificador da cartela     |
+| game_id    | UUID        | Referência à partida         |
+| image_path | TEXT        | Caminho da imagem no Storage |
+| numbers    | JSONB       | Números reconhecidos         |
+| created_at | TIMESTAMPTZ | Data de criação              |
+
+### drawn_numbers
+
+Armazena os números sorteados.
+
+| Campo      | Tipo        | Descrição            |
+| ---------- | ----------- | -------------------- |
+| id         | UUID        | Identificador        |
+| game_id    | UUID        | Referência à partida |
+| number     | INTEGER     | Número sorteado      |
+| created_at | TIMESTAMPTZ | Data do registro     |
+
+Deve existir uma restrição UNIQUE para `(game_id, number)`, impedindo duplicidade.
+
+### Estrutura de relacionamento
+
+```mermaid
+erDiagram
+    GAMES ||--o{ CARDS : contains
+    GAMES ||--o{ DRAWN_NUMBERS : contains
+
+    GAMES {
+        uuid id PK
+        timestamptz created_at
+        timestamptz expires_at
+        text status
+    }
+
+    CARDS {
+        uuid id PK
+        uuid game_id FK
+        text image_path
+        jsonb numbers
+    }
+
+    DRAWN_NUMBERS {
+        uuid id PK
+        uuid game_id FK
+        integer number
+        timestamptz created_at
+    }
+```
+
+## 7.2. Armazenamento das imagens
+
+Criar um bucket privado no Supabase Storage:
+
+`bingo-cards`
+
+As imagens não devem ser armazenadas diretamente no PostgreSQL.
+
+O banco manterá apenas o caminho do arquivo.
+
+Exemplo:
+
+```text
+bingo-cards/
+  game-uuid/
+    card-01.jpg
+    card-02.jpg
+    card-03.jpg
+```
+
+O acesso aos arquivos deverá ser feito por políticas de segurança e URLs assinadas com validade limitada, quando necessário.
+
+# 8. Sincronização entre IndexedDB e Supabase
+
+O sistema deverá implementar um serviço próprio de sincronização.
+
+## 8.1. Estratégia
+
+Cada operação local deverá possuir:
+
+- Identificador único.
+- Identificador da partida.
+- Tipo de operação.
+- Data de criação.
+- Estado de sincronização.
+
+Exemplo:
+
+```typescript
+interface SyncOperation {
+  id: string;
+  gameId: string;
+  type: "CREATE_CARD" | "ADD_DRAWN_NUMBER";
+  payload: unknown;
+  createdAt: string;
+  synced: boolean;
+}
+```
+
+## 8.2. Garantia de consistência
+
+Para evitar duplicidades:
+
+- Utilizar UUIDs gerados no cliente.
+- Implementar operações idempotentes.
+- Utilizar restrições UNIQUE no banco.
+- Não apagar operações pendentes antes da confirmação do servidor.
+- Manter uma fila persistente no IndexedDB.
+
+A sincronização deverá ser retomada automaticamente quando a conexão retornar e também quando o usuário abrir novamente o aplicativo.
+
+Não depender exclusivamente de eventos de background do navegador, pois eles não são garantidos em todos os dispositivos.
+
+## 8.3. Resolução de conflitos
+
+Para partidas individuais, recomenda-se utilizar o histórico de operações como fonte de verdade.
+
+Como os números sorteados são operações essencialmente aditivas, a sincronização pode utilizar inserções idempotentes.
+
+Para desfazer um número, registrar uma operação explícita de remoção ou anulação, em vez de simplesmente apagar uma operação pendente sem controle.
+
+# 9. Política de exclusão automática após 24 horas
+
+Uma das principais regras do Bingou será manter os dados temporários de uma partida por apenas 24 horas.
+
+A política deverá valer tanto para o banco quanto para o armazenamento de imagens.
+
+## 9.1. Expiração
+
+Ao criar uma partida:
+
+```sql
+expires_at = now() + interval '24 hours'
+```
+
+A data de expiração deve ser definida no servidor para evitar manipulação pelo relógio do dispositivo.
+
+## 9.2. Supabase Cron
+
+Configurar uma rotina para executar a cada 15 minutos.
+
+Responsabilidades:
+
+1. Identificar partidas expiradas.
+2. Localizar as imagens associadas.
+3. Excluir as imagens do Supabase Storage.
+4. Excluir os registros das cartelas.
+5. Excluir os números sorteados.
+6. Excluir a partida.
+
+## 9.3. Edge Function de limpeza
+
+A rotina poderá utilizar uma Supabase Edge Function para coordenar a exclusão.
+
+A execução deve ser protegida por autenticação interna, utilizando credenciais administrativas exclusivamente no backend.
+
+É importante que a exclusão seja idempotente: se uma execução falhar parcialmente, uma nova execução deverá conseguir terminar o processo sem causar inconsistências.
+
+Recomenda-se também registrar erros de exclusão e tentar novamente em execuções posteriores.
+
+## 9.4. Exclusão local
+
+O IndexedDB também deverá aplicar a política de expiração.
+
+Ao abrir o aplicativo:
+
+1. Verificar as partidas armazenadas localmente.
+2. Identificar as partidas expiradas.
+3. Excluir imagens, cartelas e números associados.
+4. Remover operações pendentes relacionadas às partidas expiradas.
+
+A exclusão deverá ocorrer mesmo quando o dispositivo estiver offline.
+
+Para isso, o aplicativo utilizará o horário de expiração recebido do servidor e armazenado localmente.
+
+## 9.5. Limites da política de exclusão
+
+A exclusão após 24 horas se aplica aos dados operacionais do Bingou.
+
+Ela não garante, por si só, a remoção imediata de eventuais cópias presentes em backups, logs técnicos ou sistemas de terceiros.
+
+A política de retenção desses sistemas deverá ser considerada separadamente.
+
+# 10. Segurança e privacidade
+
+O sistema deverá seguir boas práticas de segurança.
+
+Requisitos:
+
+- Bucket de imagens privado.
+- Row Level Security (RLS).
+- Políticas de acesso por partida e usuário, conforme o modelo de autenticação adotado.
+- Não expor credenciais administrativas no frontend.
+- Utilizar HTTPS.
+- Validar arquivos enviados.
+- Limitar tamanho e formatos de imagens.
+- Proteger as Edge Functions.
+- Não disponibilizar publicamente imagens das cartelas.
+
+Para um MVP sem cadastro, pode-se utilizar um identificador de sessão e tokens de acesso controlados pelo backend. Entretanto, UUIDs não devem ser considerados mecanismos de autenticação ou autorização.
+
+A autorização de acesso às partidas deverá ser implementada explicitamente.
+
+# 11. Experiência do usuário
+
+O aplicativo será desenvolvido com abordagem mobile-first.
+
+A interface deverá priorizar:
+
+- Botões grandes.
+- Contraste elevado.
+- Tipografia legível.
+- Navegação simples.
+- Feedback visual imediato.
+- Animações leves.
+- Poucas etapas para iniciar uma partida.
+
+## Telas principais
+
+1. Tela inicial.
+2. Cadastro de cartelas.
+3. Captura de imagem.
+4. Revisão da cartela reconhecida.
+5. Tela principal da partida.
+6. Histórico de números sorteados.
+7. Gerenciamento de cartelas.
+8. Resultado e identificação de bingo.
+
+A interface deverá exibir indicadores de conectividade e sincronização.
+
+Exemplos:
+
+- Online — sincronizado.
+- Offline — seus dados estão salvos neste dispositivo.
+- Sincronização pendente.
+- Sincronização concluída.
+
+# 12. Fluxo completo de uma partida
+
+```mermaid
+flowchart TD
+    A[Usuário abre o Bingou] --> B[Criar partida]
+    B --> C[Adicionar cartela]
+    C --> D[Fotografar ou selecionar imagem]
+    D --> E[Executar OCR]
+    E --> F[Revisar números]
+    F --> G[Confirmar cartela]
+    G --> H[Salvar no IndexedDB]
+    H --> I[Sincronizar com Supabase]
+    I --> J[Iniciar partida]
+    J --> K[Informar número sorteado]
+    K --> L[Conferir cartelas localmente]
+    L --> M[Salvar resultado localmente]
+    M --> N{Internet disponível?}
+    N -->|Sim| O[Sincronizar]
+    N -->|Não| P[Manter na fila local]
+    O --> Q[Atualizar interface]
+    P --> Q
+    Q --> R{Bingo identificado?}
+    R -->|Não| K
+    R -->|Sim| S[Exibir Bingou!]
+```
+
+# 13. Estratégia de desenvolvimento
+
+O desenvolvimento deverá ser dividido em etapas.
+
+## Fase 1 — MVP funcional
+
+Prioridade máxima:
+
+- Criar projeto React com TypeScript.
+- Implementar identidade visual.
+- Criar cadastro de partidas.
+- Implementar captura e seleção de imagens.
+- Implementar reconhecimento OCR.
+- Permitir correção manual dos números.
+- Criar motor de conferência.
+- Permitir múltiplas cartelas.
+- Implementar marcação automática.
+
+## Fase 2 — Persistência
+
+- Criar projeto Supabase.
+- Criar tabelas.
+- Configurar Storage.
+- Implementar IndexedDB.
+- Persistir partidas localmente.
+- Implementar sincronização.
+- Garantir recuperação dos dados após atualização.
+
+## Fase 3 — Offline-first
+
+- Configurar PWA.
+- Implementar Service Worker.
+- Disponibilizar recursos estáticos offline.
+- Implementar fila de sincronização.
+- Testar queda e retorno da conexão.
+- Garantir funcionamento integral da conferência offline.
+
+## Fase 4 — Expiração e segurança
+
+- Implementar expiração de 24 horas.
+- Configurar Supabase Cron.
+- Criar Edge Function de exclusão.
+- Implementar exclusão do Storage.
+- Implementar limpeza local.
+- Configurar RLS.
+- Testar exclusões parciais e reexecuções.
+
+## Fase 5 — Refinamento
+
+- Melhorar precisão do OCR.
+- Implementar diferentes modalidades de bingo.
+- Adicionar efeitos sonoros.
+- Melhorar animações.
+- Implementar histórico de partidas, se desejado.
+- Otimizar desempenho.
+
+# 14. Requisitos de aceitação
+
+O MVP será considerado funcional quando atender aos seguintes critérios:
+
+| Requisito          | Resultado esperado                                    |
+| ------------------ | ----------------------------------------------------- |
+| Captura de imagem  | Usuário consegue fotografar uma cartela               |
+| Seleção de imagem  | Usuário consegue importar uma imagem                  |
+| OCR                | Números são reconhecidos e podem ser corrigidos       |
+| Múltiplas cartelas | Sistema acompanha várias cartelas                     |
+| Conferência        | Números são marcados automaticamente                  |
+| Duplicidade        | Números repetidos não são contabilizados novamente    |
+| Desfazer           | Usuário consegue desfazer o último número             |
+| Persistência       | Atualizar a página não apaga a partida                |
+| Offline            | Conferência funciona sem internet                     |
+| Sincronização      | Dados pendentes são enviados quando a conexão retorna |
+| Expiração          | Partidas são removidas após 24 horas                  |
+| Imagens            | Arquivos expirados são removidos do Storage           |
+| Segurança          | Dados não ficam publicamente acessíveis               |
+
+# 15. Decisões arquiteturais finais
+
+As seguintes decisões devem orientar a implementação:
+
+1. O Bingou será um PWA, não um aplicativo nativo inicialmente.
+2. O IndexedDB será responsável pela persistência operacional local.
+3. O Supabase será responsável pela persistência remota.
+4. O motor de conferência funcionará inteiramente no cliente.
+5. O OCR será desacoplado do motor de conferência.
+6. Todas as operações offline serão registradas em uma fila persistente.
+7. O Supabase Storage armazenará as imagens originais.
+8. O Supabase Cron coordenará a limpeza automática.
+9. Uma Edge Function realizará a exclusão dos arquivos e registros relacionados.
+10. A limpeza local será independente da limpeza remota.
+11. A política de retenção será de 24 horas por partida.
+12. O sistema deverá ser desenvolvido inicialmente como MVP, priorizando confiabilidade e simplicidade.
+
+---
+
+# 16. Considerações finais
+
+O Bingou deverá ser construído com uma arquitetura simples, escalável e preparada para funcionar em situações reais de uso, especialmente em ambientes onde a conexão com a internet pode ser instável.
+
+O aspecto mais importante é garantir que o jogador nunca dependa de uma conexão ativa para conferir seus números.
+
+A combinação de React, IndexedDB, PWA e Supabase oferece uma base sólida para isso.
+
+A arquitetura também permite que o produto evolua futuramente para funcionalidades como contas de usuário, sincronização entre dispositivos, diferentes modalidades de bingo e estatísticas de partidas.
+
+**Objetivo final:** o usuário fotografa suas cartelas, informa os números sorteados e deixa o Bingou cuidar de toda a conferência.
+
+**Você joga. A gente confere!**
