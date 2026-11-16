@@ -146,6 +146,33 @@ Exemplo:
 
 A estrutura deve permitir diferentes formatos de cartela, pois as regras e dimensões podem variar entre modalidades de bingo.
 
+`null` representa o espaço livre e conta como marcado em qualquer regra.
+
+## 4.4. Partidas e rodadas
+
+Uma partida (`game`) agrupa as cartelas e uma sequência de rodadas (`round`). Cada rodada tem sua própria regra de vitória e seus próprios números sorteados.
+
+```typescript
+type WinRule = "ROW_OR_COLUMN" | "FULL_CARD";
+
+interface Game {
+  id: string;
+}
+
+interface Round {
+  id: string;
+  gameId: string;
+  index: number; // 1, 2, 3...
+  rule: WinRule; // pode ser trocada a qualquer momento
+  status: "ACTIVE" | "FINISHED";
+}
+```
+
+- O número de rodadas não é conhecido de antemão: não existe plano de rodadas na partida.
+- Cada rodada é criada sob demanda (início da partida ou "Nova rodada") com a regra escolhida pelo usuário naquele momento.
+- A regra fica gravada na própria rodada, então trocar a regra de uma rodada não altera as demais.
+- As cartelas pertencem à partida e valem para todas as rodadas.
+
 # 5. Motor de conferência
 
 O motor de conferência é o núcleo funcional do Bingou.
@@ -156,12 +183,15 @@ Ele será responsável por verificar os números informados pelo usuário em tod
 
 1. O usuário informa um número.
 2. O sistema valida o número.
-3. Verifica se ele já foi informado anteriormente.
+3. Verifica se ele já foi informado anteriormente na rodada atual.
 4. Procura o número em todas as cartelas.
 5. Marca todas as ocorrências encontradas.
 6. Atualiza o progresso das cartelas.
-7. Registra o número sorteado.
-8. Exibe o resultado ao usuário.
+7. Registra o número sorteado na rodada atual.
+8. Avalia a regra de vitória da rodada em cada cartela.
+9. Exibe o resultado ao usuário.
+
+As marcações não são armazenadas na cartela: são derivadas de `cartela + números sorteados da rodada`. Assim, trocar de rodada ou de regra nunca exige migrar dados.
 
 ## 5.2. Exemplo de lógica
 
@@ -169,7 +199,7 @@ Ele será responsável por verificar os números informados pelo usuário em tod
 function checkNumber(
   number: number,
   cards: BingoCard[],
-  drawnNumbers: number[],
+  drawnNumbers: number[], // apenas os da rodada atual
 ) {
   if (drawnNumbers.includes(number)) {
     return {
@@ -203,14 +233,47 @@ function checkNumber(
 
 O resultado deve ser armazenado localmente antes de qualquer tentativa de sincronização com o servidor.
 
-## 5.3. Recursos adicionais
+## 5.3. Regras de vitória
 
-- Desfazer o último número informado.
+Cada regra é uma função pura que recebe a grade da cartela e os números sorteados da rodada. Adicionar uma nova regra (ex.: diagonal, quatro cantos) significa adicionar uma entrada neste mapa, sem alterar o restante do motor.
+
+```typescript
+type Grid = (number | null)[][];
+
+const isMarked = (value: number | null, drawn: Set<number>) =>
+  value === null || drawn.has(value); // null = espaço livre
+
+const WIN_RULES: Record<WinRule, (grid: Grid, drawn: Set<number>) => boolean> = {
+  ROW_OR_COLUMN: (grid, drawn) =>
+    grid.some((row) => row.every((v) => isMarked(v, drawn))) ||
+    grid[0].some((_, c) => grid.every((row) => isMarked(row[c], drawn))),
+  FULL_CARD: (grid, drawn) =>
+    grid.every((row) => row.every((v) => isMarked(v, drawn))),
+};
+
+function winningCards(cards: BingoCard[], round: Round, drawn: number[]) {
+  const drawnSet = new Set(drawn);
+  return cards.filter((card) => WIN_RULES[round.rule](card.numbers, drawnSet));
+}
+```
+
+`winningCards` deve ser executada:
+
+- Após cada número informado.
+- Após desfazer um número.
+- Após a troca da regra da rodada — uma cartela que não tinha batido em "Cartela cheia" pode bater imediatamente ao trocar para "Linha ou coluna", e vice-versa.
+
+O motor nunca declara vitória sem consultar a regra da rodada atual.
+
+## 5.4. Recursos adicionais
+
+- Desfazer o último número informado na rodada atual.
 - Exibir os últimos números sorteados.
 - Identificar todas as cartelas que possuem determinado número.
 - Exibir quantos números foram encontrados.
-- Detectar condições de vitória.
-- Permitir diferentes regras de vitória.
+- Exibir a rodada atual e sua regra.
+- Trocar a regra da rodada atual.
+- Encerrar a rodada e iniciar a próxima.
 
 A conferência deverá ser realizada no dispositivo, sem depender de chamadas ao backend.
 
@@ -225,7 +288,8 @@ Ele deverá armazenar:
 - Identificação das partidas.
 - Imagens das cartelas.
 - Representação digital das cartelas.
-- Números sorteados.
+- Rodadas e suas regras de vitória.
+- Números sorteados de cada rodada.
 - Progresso de cada cartela.
 - Estado de sincronização.
 - Data de criação e expiração.
@@ -237,6 +301,7 @@ Sugestão de stores:
 | ------------ | ------------------- |
 | games        | Partidas            |
 | cards        | Cartelas            |
+| rounds       | Rodadas e regras    |
 | drawnNumbers | Números sorteados   |
 | images       | Imagens originais   |
 | syncQueue    | Operações pendentes |
@@ -310,30 +375,57 @@ Armazena as cartelas de cada partida.
 | numbers    | JSONB       | Números reconhecidos         |
 | created_at | TIMESTAMPTZ | Data de criação              |
 
+### rounds
+
+Armazena as rodadas de cada partida.
+
+| Campo      | Tipo        | Descrição                                       |
+| ---------- | ----------- | ----------------------------------------------- |
+| id         | UUID        | Identificador da rodada                         |
+| game_id    | UUID        | Referência à partida                            |
+| index      | INTEGER     | Ordem da rodada na partida (1, 2, 3...)         |
+| rule       | TEXT        | Regra de vitória (`ROW_OR_COLUMN`, `FULL_CARD`) |
+| status     | TEXT        | `ACTIVE` ou `FINISHED`                          |
+| created_at | TIMESTAMPTZ | Data de criação                                 |
+
+Deve existir uma restrição UNIQUE para `(game_id, index)`.
+
 ### drawn_numbers
 
-Armazena os números sorteados.
+Armazena os números sorteados de cada rodada.
 
 | Campo      | Tipo        | Descrição            |
 | ---------- | ----------- | -------------------- |
 | id         | UUID        | Identificador        |
 | game_id    | UUID        | Referência à partida |
+| round_id   | UUID        | Referência à rodada  |
 | number     | INTEGER     | Número sorteado      |
 | created_at | TIMESTAMPTZ | Data do registro     |
 
-Deve existir uma restrição UNIQUE para `(game_id, number)`, impedindo duplicidade.
+Deve existir uma restrição UNIQUE para `(round_id, number)`, impedindo duplicidade dentro da rodada. O mesmo número pode ser sorteado novamente em outra rodada.
+
+`game_id` é mantido em `drawn_numbers` para simplificar a limpeza por partida.
 
 ### Estrutura de relacionamento
 
 ```mermaid
 erDiagram
     GAMES ||--o{ CARDS : contains
-    GAMES ||--o{ DRAWN_NUMBERS : contains
+    GAMES ||--o{ ROUNDS : contains
+    ROUNDS ||--o{ DRAWN_NUMBERS : contains
 
     GAMES {
         uuid id PK
         timestamptz created_at
         timestamptz expires_at
+        text status
+    }
+
+    ROUNDS {
+        uuid id PK
+        uuid game_id FK
+        integer index
+        text rule
         text status
     }
 
@@ -347,6 +439,7 @@ erDiagram
     DRAWN_NUMBERS {
         uuid id PK
         uuid game_id FK
+        uuid round_id FK
         integer number
         timestamptz created_at
     }
@@ -394,7 +487,12 @@ Exemplo:
 interface SyncOperation {
   id: string;
   gameId: string;
-  type: "CREATE_CARD" | "ADD_DRAWN_NUMBER";
+  type:
+    | "CREATE_CARD"
+    | "CREATE_ROUND"
+    | "SET_ROUND_RULE"
+    | "FINISH_ROUND"
+    | "ADD_DRAWN_NUMBER";
   payload: unknown;
   createdAt: string;
   synced: boolean;
@@ -423,6 +521,8 @@ Como os números sorteados são operações essencialmente aditivas, a sincroniz
 
 Para desfazer um número, registrar uma operação explícita de remoção ou anulação, em vez de simplesmente apagar uma operação pendente sem controle.
 
+A troca de regra (`SET_ROUND_RULE`) não é aditiva: em caso de conflito, prevalece a operação com `createdAt` mais recente para aquela rodada.
+
 # 9. Política de exclusão automática após 24 horas
 
 Uma das principais regras do Bingou será manter os dados temporários de uma partida por apenas 24 horas.
@@ -450,7 +550,8 @@ Responsabilidades:
 3. Excluir as imagens do Supabase Storage.
 4. Excluir os registros das cartelas.
 5. Excluir os números sorteados.
-6. Excluir a partida.
+6. Excluir as rodadas.
+7. Excluir a partida.
 
 ## 9.3. Edge Function de limpeza
 
@@ -470,7 +571,7 @@ Ao abrir o aplicativo:
 
 1. Verificar as partidas armazenadas localmente.
 2. Identificar as partidas expiradas.
-3. Excluir imagens, cartelas e números associados.
+3. Excluir imagens, cartelas, rodadas e números associados.
 4. Remover operações pendentes relacionadas às partidas expiradas.
 
 A exclusão deverá ocorrer mesmo quando o dispositivo estiver offline.
@@ -525,7 +626,7 @@ A interface deverá priorizar:
 2. Cadastro de cartelas.
 3. Captura de imagem.
 4. Revisão da cartela reconhecida.
-5. Tela principal da partida.
+5. Tela principal da partida, com a rodada atual, sua regra e o seletor de regra.
 6. Histórico de números sorteados.
 7. Gerenciamento de cartelas.
 8. Resultado e identificação de bingo.
@@ -551,8 +652,10 @@ flowchart TD
     F --> G[Confirmar cartela]
     G --> H[Salvar no IndexedDB]
     H --> I[Sincronizar com Supabase]
-    I --> J[Iniciar partida]
+    I --> J[Escolher regra e iniciar rodada]
     J --> K[Informar número sorteado]
+    K -.-> T[Trocar regra da rodada]
+    T -.-> L
     K --> L[Conferir cartelas localmente]
     L --> M[Salvar resultado localmente]
     M --> N{Internet disponível?}
@@ -560,9 +663,12 @@ flowchart TD
     N -->|Não| P[Manter na fila local]
     O --> Q[Atualizar interface]
     P --> Q
-    Q --> R{Bingo identificado?}
+    Q --> R{Bingo na regra da rodada?}
     R -->|Não| K
     R -->|Sim| S[Exibir Bingou!]
+    S --> U{Nova rodada?}
+    U -->|Sim| J
+    U -->|Não| V[Encerrar partida]
 ```
 
 # 13. Estratégia de desenvolvimento
@@ -582,6 +688,7 @@ Prioridade máxima:
 - Criar motor de conferência.
 - Permitir múltiplas cartelas.
 - Implementar marcação automática.
+- Implementar rodadas com regras "Linha ou coluna" e "Cartela cheia", com troca de regra a qualquer momento.
 
 ## Fase 2 — Persistência
 
@@ -615,7 +722,7 @@ Prioridade máxima:
 ## Fase 5 — Refinamento
 
 - Melhorar precisão do OCR.
-- Implementar diferentes modalidades de bingo.
+- Adicionar novas regras de vitória (diagonal, quatro cantos etc.).
 - Adicionar efeitos sonoros.
 - Melhorar animações.
 - Implementar histórico de partidas, se desejado.
@@ -632,8 +739,10 @@ O MVP será considerado funcional quando atender aos seguintes critérios:
 | OCR                | Números são reconhecidos e podem ser corrigidos       |
 | Múltiplas cartelas | Sistema acompanha várias cartelas                     |
 | Conferência        | Números são marcados automaticamente                  |
-| Duplicidade        | Números repetidos não são contabilizados novamente    |
+| Duplicidade        | Números repetidos não são contabilizados na rodada    |
 | Desfazer           | Usuário consegue desfazer o último número             |
+| Rodadas            | Cada rodada tem sua regra e seus números sorteados    |
+| Troca de regra     | Trocar a regra reavalia as cartelas imediatamente     |
 | Persistência       | Atualizar a página não apaga a partida                |
 | Offline            | Conferência funciona sem internet                     |
 | Sincronização      | Dados pendentes são enviados quando a conexão retorna |
@@ -656,7 +765,8 @@ As seguintes decisões devem orientar a implementação:
 9. Uma Edge Function realizará a exclusão dos arquivos e registros relacionados.
 10. A limpeza local será independente da limpeza remota.
 11. A política de retenção será de 24 horas por partida.
-12. O sistema deverá ser desenvolvido inicialmente como MVP, priorizando confiabilidade e simplicidade.
+12. Cada rodada guarda sua própria regra de vitória; as regras são funções puras registradas em um único mapa.
+13. O sistema deverá ser desenvolvido inicialmente como MVP, priorizando confiabilidade e simplicidade.
 
 ---
 
@@ -668,7 +778,7 @@ O aspecto mais importante é garantir que o jogador nunca dependa de uma conexã
 
 A combinação de React, IndexedDB, PWA e Supabase oferece uma base sólida para isso.
 
-A arquitetura também permite que o produto evolua futuramente para funcionalidades como contas de usuário, sincronização entre dispositivos, diferentes modalidades de bingo e estatísticas de partidas.
+A arquitetura também permite que o produto evolua futuramente para funcionalidades como contas de usuário, sincronização entre dispositivos, novas regras de vitória e estatísticas de partidas.
 
 **Objetivo final:** o usuário fotografa suas cartelas, informa os números sorteados e deixa o Bingou cuidar de toda a conferência.
 

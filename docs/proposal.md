@@ -76,16 +76,18 @@ Não considerar a cartela pronta até que o usuário possa confirmar os números
 
 Esta é a principal funcionalidade do aplicativo.
 
-Criar uma interface simples, que permita ao usuário informar os números sorteados.
+As cartelas são a visualização principal da tela de jogo. Todo o resto fica fora do caminho.
 
 Elementos:
 
-- Campo numérico grande para inserir o número sorteado.
-- Botão "Confirmar número".
-- Alternativamente, permitir selecionar números em um teclado numérico personalizado.
-- Exibir os últimos números sorteados.
-- Exibir a quantidade de números já sorteados.
-- Exibir todas as cartelas cadastradas.
+- **Cabeçalho compacto:** rodada atual, regra em vigor (ex.: "Rodada 2 — Linha ou coluna"), quantidade de números sorteados e o último número.
+- **Cartelas em carrossel:** uma cartela grande por vez, com deslize lateral, indicador de posição e barra de progresso. Ao informar um número, o carrossel vai até a cartela que o contém; num BINGOU!, até a cartela vencedora.
+- **Visão "Ver todas":** grade com todas as cartelas em miniatura, mostrando quanto de cada uma está preenchido (porcentagem e barra). Tocar numa cartela volta ao carrossel nela.
+- **Mensagens como toast discreto no topo:** número encontrado, não encontrado, repetido e BINGOU!. Somem sozinhos.
+- **Menu inferior fixo** com três ações:
+  - **Histórico:** números sorteados na rodada e "Desfazer último".
+  - **+ Número (botão central, em destaque):** campo numérico grande, já com foco, que abre o teclado numérico do próprio aparelho; Enter ou OK confirma.
+  - **Regra:** trocar a regra da rodada atual, iniciar uma "Nova rodada" (que pergunta a regra e zera os números sorteados) e gerenciar cartelas.
 
 Quando um número for informado:
 
@@ -101,7 +103,7 @@ Exemplo de feedback:
 - "Você tem esse número em 2 cartelas."
 - "Esse número não está em nenhuma das suas cartelas."
 
-Impedir que números repetidos sejam contabilizados novamente.
+Impedir que números repetidos sejam contabilizados novamente dentro da mesma rodada.
 
 ## 6. Gerenciamento de cartelas
 
@@ -113,11 +115,35 @@ Permitir:
 - Identificar facilmente quais cartelas possuem o número sorteado.
 - Acompanhar o progresso de cada cartela.
 
-## 7. Detecção de bingo
+## 7. Rodadas e regras de vitória
 
-Criar uma funcionalidade que identifique quando uma cartela atingir uma condição de vitória.
+Uma partida é composta por várias rodadas, e cada rodada pode ter uma regra de vitória diferente. O jogador normalmente não sabe de antemão quantas rodadas haverá nem a regra de cada uma: quem comanda o bingo anuncia a regra no início de cada rodada.
 
-A lógica de vitória deve ser configurável, pois diferentes modalidades de bingo podem utilizar regras diferentes.
+Exemplo de partida que acabou tendo 5 rodadas:
+
+| Rodada | Regra            | Condição de vitória                                     |
+| ------ | ---------------- | ------------------------------------------------------- |
+| 1      | Linha ou coluna  | Completar qualquer linha ou coluna inteira da cartela   |
+| 2      | Linha ou coluna  | Completar qualquer linha ou coluna inteira da cartela   |
+| 3      | Linha ou coluna  | Completar qualquer linha ou coluna inteira da cartela   |
+| 4      | Cartela cheia    | Marcar todos os números da cartela                      |
+| 5      | Cartela cheia    | Marcar todos os números da cartela                      |
+
+Requisitos:
+
+- Não há configuração de rodadas ao criar a partida: o número de rodadas é aberto.
+- Ao iniciar a partida e a cada "Nova rodada", o usuário escolhe a regra daquela rodada ("Linha ou coluna" ou "Cartela cheia").
+- Iniciar uma nova rodada sem que nenhuma cartela tenha batido é permitido, com um aviso de que os números sorteados serão zerados.
+- A qualquer momento, o usuário pode trocar a regra da rodada atual, pois quem comanda o bingo pode mudar a regra na hora.
+- Ao trocar a regra, as cartelas são reavaliadas imediatamente com os números já sorteados na rodada.
+- Cada rodada tem seus próprios números sorteados; ao iniciar uma nova rodada, as marcações são zeradas.
+- As cartelas cadastradas continuam valendo para todas as rodadas da partida.
+- O espaço livre (centro da cartela, quando existir) conta como marcado.
+- Novas regras (ex.: diagonal, quatro cantos) devem poder ser adicionadas no futuro sem mudar o restante do aplicativo.
+
+## 8. Detecção de bingo
+
+Criar uma funcionalidade que identifique quando uma cartela atingir a condição de vitória da regra da rodada atual.
 
 Exibir uma animação especial quando uma cartela completar a condição configurada:
 
@@ -125,16 +151,17 @@ Exibir uma animação especial quando uma cartela completar a condição configu
 
 Importante: não declarar vitória automaticamente sem considerar a regra de jogo selecionada.
 
-## 8. Histórico
+## 9. Histórico
 
 Permitir visualizar:
 
-- Números já sorteados.
+- Números já sorteados em cada rodada.
+- Regra de cada rodada e quais cartelas bateram.
 - Cartelas utilizadas na partida.
 - Progresso da partida.
 - Histórico de partidas anteriores.
 
-## 9. Experiência do usuário
+## 10. Experiência do usuário
 
 O aplicativo deve ser mobile-first, pois será utilizado principalmente em celulares durante partidas presenciais.
 
@@ -148,14 +175,15 @@ Priorizar:
 
 Salvar os dados da partida localmente para evitar perda de informações ao atualizar ou fechar a página.
 
-## 10. Regras importantes
+## 11. Regras importantes
 
 - O usuário pode ter várias cartelas na mesma partida.
 - Um número sorteado pode aparecer em mais de uma cartela.
-- Cada número deve ser contabilizado apenas uma vez.
-- O usuário deve poder desfazer o último número informado.
+- Cada número deve ser contabilizado apenas uma vez por rodada.
+- O usuário deve poder desfazer o último número informado na rodada atual.
+- Cada rodada pode ter uma regra de vitória diferente, e o usuário pode trocá-la a qualquer momento.
 - O reconhecimento por imagem precisa permitir correção manual.
 - O aplicativo deve funcionar bem em telas pequenas.
 - A interface deve ser inteiramente em português brasileiro.
 
-**Entregue primeiro um MVP funcional**, com cadastro de cartelas por imagem, reconhecimento dos números, conferência automática e tela de acompanhamento da partida. Priorize o funcionamento real das funcionalidades antes de adicionar recursos secundários.
+**Entregue primeiro um MVP funcional**, com cadastro de cartelas por imagem, reconhecimento dos números, conferência automática, rodadas com regras "Linha ou coluna" e "Cartela cheia" e tela de acompanhamento da partida. Priorize o funcionamento real das funcionalidades antes de adicionar recursos secundários.

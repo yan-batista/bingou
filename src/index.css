@@ -1,0 +1,42 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-roxo: #5426a8;
+  --color-roxo-escuro: #3a1a78;
+  --color-amarelo: #ffd447;
+  --color-laranja: #ff914d;
+  --color-fundo: #f8f6fc;
+  --color-verde: #36b37e;
+  --font-sans: 'Fredoka', ui-rounded, system-ui, sans-serif;
+}
+
+body {
+  @apply bg-fundo text-roxo-escuro antialiased;
+}
+
+@keyframes pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  70% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.animate-pop { animation: pop 0.35s ease-out both; }
+
+@keyframes sheet {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+.animate-sheet { animation: sheet 0.22s ease-out both; }
+
+@keyframes toast {
+  from { transform: translateY(-120%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.animate-toast { animation: toast 0.25s ease-out both; }
+
+/* carrossel sem barra de rolagem visível */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pop, .animate-bounce, .animate-sheet, .animate-toast { animation: none; }
+}
