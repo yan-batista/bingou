@@ -91,7 +91,7 @@ export function Sheet({ title, onClose, children }: { title: ReactNode; onClose:
   }, [onClose])
   return (
     <div role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined} className="fixed inset-0 z-30 flex items-end justify-center bg-roxo-escuro/60" onClick={onClose}>
-      <div className="animate-sheet w-full max-w-lg rounded-t-3xl bg-fundo p-5 pb-8" onClick={(e) => e.stopPropagation()}>
+      <div className="animate-sheet max-h-dvh overflow-y-auto w-full max-w-lg rounded-t-3xl bg-fundo p-5 pb-8" onClick={(e) => e.stopPropagation()}>
         <div className="mx-auto -mt-2 mb-3 h-1.5 w-12 rounded-full bg-roxo/20" aria-hidden />
         <h2 className="mb-4 text-2xl font-bold">{title}</h2>
         {children}
@@ -135,6 +135,8 @@ export function Toast({ toast, onDone }: { toast: ToastData | null; onDone: () =
 
 const RULE_HINTS: Record<WinRule, string> = {
   ROW_OR_COLUMN: 'Completar uma linha ou coluna inteira',
+  DIAGONAL: 'Completar uma das duas diagonais',
+  FOUR_CORNERS: 'Marcar os quatro cantos da cartela',
   FULL_CARD: 'Marcar todos os números da cartela',
 }
 
@@ -168,5 +170,22 @@ export function RoundPicker({ index, warning, onPick, onCancel }: { index: numbe
         Cancelar
       </Button>
     </Sheet>
+  )
+}
+
+const CONFETTI_COLORS = ['bg-amarelo', 'bg-laranja', 'bg-verde', 'bg-roxo']
+
+/** Chuva de confete do BINGOU!; puramente decorativa, não bloqueia toques. */
+export function Confetti() {
+  return (
+    <div aria-hidden className="pointer-events-none fixed inset-0 z-50 overflow-hidden">
+      {Array.from({ length: 40 }, (_, i) => (
+        <span
+          key={i}
+          className={`animate-confetti absolute -top-4 h-3 w-2 rounded-sm ${CONFETTI_COLORS[i % 4]}`}
+          style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 10) * 0.08}s` }}
+        />
+      ))}
+    </div>
   )
 }

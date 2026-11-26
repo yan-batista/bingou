@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
-import { CardReview } from './CardReview'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { newRound, type Game } from './engine'
 import { GameScreen } from './GameScreen'
 import { allEntries, purgeExpired, saveGame } from './storage'
 import { sync } from './sync'
 import { Button, CardGrid, Logo, RoundPicker, SyncStatus } from './ui'
 import { Icon } from './icons'
+
+// O OCR é pesado e só é usado no cadastro: fica fora do carregamento inicial (o Service Worker o guarda do mesmo jeito).
+const CardReview = lazy(() => import('./CardReview').then((m) => ({ default: m.CardReview })))
 
 type Screen = 'home' | 'games' | 'cards' | 'review' | 'game'
 
@@ -84,16 +86,18 @@ export default function App() {
         />
       )}
       {screen === 'review' && (
-        <CardReview
-          key={image ? image.name + image.lastModified : 'manual'}
-          image={image}
-          onCancel={() => (setImage(null), setScreen('cards'))}
-          onSave={(numbers) => {
-            setImage(null)
-            setGame({ ...game, cards: [...game.cards, { id: crypto.randomUUID(), name: nextCardName(game), numbers }] })
-            setScreen('cards')
-          }}
-        />
+        <Suspense fallback={<p role="status">Carregando…</p>}>
+          <CardReview
+            key={image ? image.name + image.lastModified : 'manual'}
+            image={image}
+            onCancel={() => (setImage(null), setScreen('cards'))}
+            onSave={(numbers) => {
+              setImage(null)
+              setGame({ ...game, cards: [...game.cards, { id: crypto.randomUUID(), name: nextCardName(game), numbers }] })
+              setScreen('cards')
+            }}
+          />
+        </Suspense>
       )}
       {screen === 'game' && <GameScreen game={game} setGame={setGame} onManageCards={() => setScreen('cards')} onChangeGame={() => setScreen('games')} />}
     </main>
@@ -145,7 +149,7 @@ function Home({ onStart }: { onStart: () => void }) {
         {help && (
           <ol className="list-decimal space-y-1 rounded-2xl bg-white/10 p-4 pl-9 text-lg">
             <li>Fotografe suas cartelas e confira os números.</li>
-            <li>A cada rodada, escolha como se ganha: linha ou coluna, ou cartela cheia.</li>
+            <li>A cada rodada, escolha como se ganha: linha ou coluna, diagonal, quatro cantos ou cartela cheia.</li>
             <li>Digite cada número sorteado — a gente marca tudo.</li>
             <li>Quando uma cartela bater, avisamos: BINGOU!</li>
           </ol>

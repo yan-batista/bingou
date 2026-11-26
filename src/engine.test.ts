@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boxesToGrid, drawNumber, newRound, setRule, undoNumber, winningCards, type Game, type Grid, type WinRule } from './engine'
+import { boxesToGrid, drawNumber, newRound, outOfRange, setRule, undoNumber, WIN_RULES, winningCards, type Game, type Grid, type WinRule } from './engine'
 
 const grid: Grid = [
   [1, 16, 31],
@@ -25,6 +25,21 @@ describe('regras de vitória', () => {
     let g = draw(start('FULL_CARD'), [1, 2, 3])
     expect(winningCards(g.cards, g.rounds[0])).toHaveLength(0)
     g = draw(g, [16, 18, 31, 32, 33])
+    expect(winningCards(g.cards, g.rounds[0])).toHaveLength(1)
+  })
+
+  it('diagonal: as duas valem, e só em cartela quadrada', () => {
+    for (const ns of [[1, 33], [31, 3]]) {
+      const g = draw(start('DIAGONAL'), ns)
+      expect(winningCards(g.cards, g.rounds[0])).toHaveLength(1)
+    }
+    expect(WIN_RULES.DIAGONAL([[1, 2, 3], [4, 5, 6]], new Set([1, 2, 3, 4, 5, 6]))).toBe(false)
+  })
+
+  it('quatro cantos', () => {
+    let g = draw(start('FOUR_CORNERS'), [1, 31, 3])
+    expect(winningCards(g.cards, g.rounds[0])).toHaveLength(0)
+    g = draw(g, [33])
     expect(winningCards(g.cards, g.rounds[0])).toHaveLength(1)
   })
 
@@ -115,5 +130,19 @@ describe('trimEmptyEdges', () => {
       [1, 2],
       [null, 3],
     ])
+  })
+})
+
+describe('outOfRange', () => {
+  const card75: Grid = [1, 2, 3, 4, 5].map((n) => [n, n + 15, n + 30, n + 45, n + 60])
+
+  it('marca o número fora da faixa da coluna', () => {
+    const g = card75.map((row) => [...row])
+    g[1][0] = 72
+    expect(outOfRange(g)).toEqual(['1,0'])
+  })
+
+  it('não marca cartelas que não seguem o padrão de 75', () => {
+    expect(outOfRange(card75.map((row) => [...row].reverse()))).toEqual([])
   })
 })

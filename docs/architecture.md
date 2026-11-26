@@ -118,6 +118,8 @@ Após a captura, o sistema deverá:
 
 A imagem é usada apenas para o OCR: ela é processada em memória e descartada, sem ser gravada no IndexedDB nem enviada ao servidor. Apenas a representação digital da cartela é guardada.
 
+Na revisão ficam destacados os números lidos com baixa confiança, os repetidos e, em cartelas 5×5 de 75 bolas, os que fogem da faixa da coluna (B 1–15, I 16–30 etc.).
+
 O reconhecimento não deve ser considerado definitivo sem validação.
 
 O usuário poderá corrigir manualmente qualquer número identificado incorretamente.
@@ -152,7 +154,7 @@ A estrutura deve permitir diferentes formatos de cartela, pois as regras e dimen
 Uma partida (`game`) agrupa as cartelas e uma sequência de rodadas (`round`). Cada rodada tem sua própria regra de vitória e seus próprios números sorteados.
 
 ```typescript
-type WinRule = "ROW_OR_COLUMN" | "FULL_CARD";
+type WinRule = "ROW_OR_COLUMN" | "DIAGONAL" | "FOUR_CORNERS" | "FULL_CARD";
 
 interface Game {
   id: string;
@@ -234,7 +236,7 @@ O resultado deve ser armazenado localmente antes de qualquer tentativa de sincro
 
 ## 5.3. Regras de vitória
 
-Cada regra é uma função pura que recebe a grade da cartela e os números sorteados da rodada. Adicionar uma nova regra (ex.: diagonal, quatro cantos) significa adicionar uma entrada neste mapa, sem alterar o restante do motor.
+Cada regra é uma função pura que recebe a grade da cartela e os números sorteados da rodada. Adicionar uma nova regra significa adicionar uma entrada neste mapa, sem alterar o restante do motor.
 
 ```typescript
 type Grid = (number | null)[][];
@@ -246,6 +248,17 @@ const WIN_RULES: Record<WinRule, (grid: Grid, drawn: Set<number>) => boolean> = 
   ROW_OR_COLUMN: (grid, drawn) =>
     grid.some((row) => row.every((v) => isMarked(v, drawn))) ||
     grid[0].some((_, c) => grid.every((row) => isMarked(row[c], drawn))),
+  // só em cartelas quadradas
+  DIAGONAL: (grid, drawn) =>
+    grid.length > 1 &&
+    grid.every((row) => row.length === grid.length) &&
+    (grid.every((row, i) => isMarked(row[i], drawn)) ||
+      grid.every((row, i) => isMarked(row[grid.length - 1 - i], drawn))),
+  FOUR_CORNERS: (grid, drawn) =>
+    grid.length > 0 &&
+    [grid[0], grid[grid.length - 1]].every(
+      (row) => isMarked(row[0], drawn) && isMarked(row[row.length - 1], drawn),
+    ),
   FULL_CARD: (grid, drawn) =>
     grid.every((row) => row.every((v) => isMarked(v, drawn))),
 };
@@ -383,7 +396,7 @@ Armazena as rodadas de cada partida.
 | id         | UUID        | Identificador da rodada                         |
 | game_id    | UUID        | Referência à partida                            |
 | index      | INTEGER     | Ordem da rodada na partida (1, 2, 3...)         |
-| rule       | TEXT        | Regra de vitória (`ROW_OR_COLUMN`, `FULL_CARD`) |
+| rule       | TEXT        | Regra de vitória (`ROW_OR_COLUMN`, `DIAGONAL`, `FOUR_CORNERS`, `FULL_CARD`) |
 | status     | TEXT        | `ACTIVE` ou `FINISHED`                          |
 | created_at | TIMESTAMPTZ | Data de criação                                 |
 
@@ -707,7 +720,7 @@ Prioridade máxima:
 - Adicionar novas regras de vitória (diagonal, quatro cantos etc.).
 - Adicionar efeitos sonoros.
 - Melhorar animações.
-- Implementar histórico de partidas, se desejado.
+- Histórico de partidas: fora do escopo (decidido não implementar).
 - Otimizar desempenho.
 
 # 14. Requisitos de aceitação

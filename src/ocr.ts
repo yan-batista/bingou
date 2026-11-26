@@ -3,7 +3,7 @@ import { createWorker, OEM, PSM, type Worker } from 'tesseract.js'
 // Um núcleo só, com SIMD: todo navegador que o build do Vite atende tem suporte.
 import corePath from 'tesseract.js-core/tesseract-core-simd-lstm.wasm.js?url'
 import workerPath from 'tesseract.js/dist/worker.min.js?url'
-import { boxesToGrid, type Grid, type NumberBox } from './engine'
+import { boxesToGrid, outOfRange, type Grid, type NumberBox } from './engine'
 import { preprocess, type Span } from './preprocess'
 
 // shortcut: aceita 1–99; cobre bingo de 75 e 90 bolas.
@@ -17,10 +17,11 @@ type Cell = { value: number | null; sure: boolean }
 /** `unsure`: chaves "linha,coluna" lidas com baixa confiança, para o usuário conferir. */
 export type CardReading = { grid: Grid; unsure: string[] }
 
-const toReading = (cells: Cell[][]): CardReading => ({
-  grid: cells.map((row) => row.map((c) => c.value)),
-  unsure: cells.flatMap((row, r) => row.flatMap((c, col) => (c.value !== null && !c.sure ? [`${r},${col}`] : []))),
-})
+const toReading = (cells: Cell[][]): CardReading => {
+  const grid = cells.map((row) => row.map((c) => c.value))
+  const low = cells.flatMap((row, r) => row.flatMap((c, col) => (c.value !== null && !c.sure ? [`${r},${col}`] : [])))
+  return { grid, unsure: [...new Set([...low, ...outOfRange(grid)])] }
+}
 
 export async function recognizeCard(image: Blob, onProgress: Progress): Promise<CardReading> {
   // langPath = public/tesseract/ (eng.traineddata.gz de @tesseract.js-data/eng, 4.0.0_best_int).

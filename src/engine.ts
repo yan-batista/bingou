@@ -1,4 +1,4 @@
-export type WinRule = 'ROW_OR_COLUMN' | 'FULL_CARD'
+export type WinRule = 'ROW_OR_COLUMN' | 'DIAGONAL' | 'FOUR_CORNERS' | 'FULL_CARD'
 export type Grid = (number | null)[][] // null = espaço livre
 
 export interface BingoCard {
@@ -22,6 +22,8 @@ export interface Game {
 
 export const RULE_LABELS: Record<WinRule, string> = {
   ROW_OR_COLUMN: 'Linha ou coluna',
+  DIAGONAL: 'Diagonal',
+  FOUR_CORNERS: 'Quatro cantos',
   FULL_CARD: 'Cartela cheia',
 }
 
@@ -31,6 +33,13 @@ export const WIN_RULES: Record<WinRule, (grid: Grid, drawn: Set<number>) => bool
   ROW_OR_COLUMN: (grid, drawn) =>
     grid.some((row) => row.every((v) => isMarked(v, drawn))) ||
     (grid[0] ?? []).some((_, c) => grid.every((row) => isMarked(row[c], drawn))),
+  // Diagonal só existe em cartela quadrada.
+  DIAGONAL: (grid, drawn) =>
+    grid.length > 1 &&
+    grid.every((row) => row.length === grid.length) &&
+    [(i: number) => i, (i: number) => grid.length - 1 - i].some((col) => grid.every((row, i) => isMarked(row[col(i)], drawn))),
+  FOUR_CORNERS: (grid, drawn) =>
+    grid.length > 0 && [grid[0], grid[grid.length - 1]].every((row) => isMarked(row[0], drawn) && isMarked(row[row.length - 1], drawn)),
   FULL_CARD: (grid, drawn) => grid.every((row) => row.every((v) => isMarked(v, drawn))),
 }
 
@@ -112,4 +121,15 @@ export function boxesToGrid(boxes: NumberBox[]): { grid: Grid; rows: number[]; c
 
 export function emptyGrid(rows: number, cols: number): Grid {
   return Array.from({ length: rows }, () => Array<number | null>(cols).fill(null))
+}
+
+/**
+ * Chaves "linha,coluna" que fogem das faixas do bingo de 75 (B 1–15, I 16–30…), para o usuário conferir.
+ * Só vale quando a cartela 5×5 segue o padrão (≥ 80% dos números na faixa); outros formatos não são marcados.
+ */
+export function outOfRange(grid: Grid): string[] {
+  if (grid.length !== 5 || grid.some((row) => row.length !== 5)) return []
+  const cells = grid.flatMap((row, r) => row.flatMap((v, c) => (v === null ? [] : [{ key: `${r},${c}`, ok: Math.ceil(v / 15) === c + 1 }])))
+  const bad = cells.filter((c) => !c.ok)
+  return bad.length <= cells.length * 0.2 ? bad.map((c) => c.key) : []
 }

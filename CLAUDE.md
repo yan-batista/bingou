@@ -11,7 +11,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Code layout
 
-Phases 1–4 of `docs/architecture.md` §13 are implemented. Expiry: `supabase/functions/cleanup` (deployed without JWT verification; checks a Vault secret) is called by pg_cron; the client purges via `purgeExpired` in `src/storage.ts`.
+Phases 1–5 of `docs/architecture.md` §13 are implemented (match history deliberately left out). Expiry: `supabase/functions/cleanup` (deployed without JWT verification; checks a Vault secret) is called by pg_cron; the client purges via `purgeExpired` in `src/storage.ts`.
 
 - `src/engine.ts` — pure game logic: types, `WIN_RULES`, round/draw/undo/rule-switch reducers, and `boxesToGrid` (OCR word boxes → grid). Tested in `src/engine.test.ts`.
 - `src/storage.ts` (IndexedDB, one record per game with a `synced` flag) → `src/sync.ts` (anonymous Supabase auth + `save_game` RPC with the whole game snapshot; `synced: false` is the persistent queue, retried with backoff). Config is the committed `.env` (public values only).
@@ -39,7 +39,7 @@ Bingou is a mobile-first, offline-first PWA that OCRs photographed bingo cards a
 - **Stack:** React + TypeScript + Tailwind, PWA with Workbox, IndexedDB locally, Supabase (Postgres, Cron, Edge Functions) remotely, Tesseract.js or similar for OCR.
 - **IndexedDB is the operational source of truth during play;** Supabase is a remote copy. The checking engine runs entirely on the client and must never block on the network.
 - **OCR is decoupled from the checking engine.** OCR output is never final until the user confirms/corrects it.
-- **Game model:** a game (`partida`) owns cards and an ordered list of rounds (`rodadas`). The number of rounds isn't known up front: each round is created on demand with the win rule (`ROW_OR_COLUMN` | `FULL_CARD`) the user picks at that moment (`RoundPicker`), stored on the round and switchable at any time. Drawn numbers belong to a round (UNIQUE per `round_id, number`). Marks are derived from card + round's drawn numbers, never stored. Win rules are pure functions in a single `WIN_RULES` map; win is re-evaluated after each number, undo, and rule switch. `null` in a card grid is the free space and counts as marked.
+- **Game model:** a game (`partida`) owns cards and an ordered list of rounds (`rodadas`). The number of rounds isn't known up front: each round is created on demand with the win rule (`ROW_OR_COLUMN` | `DIAGONAL` | `FOUR_CORNERS` | `FULL_CARD`; the DB check constraint on `rounds.rule` must list the same values) the user picks at that moment (`RoundPicker`), stored on the round and switchable at any time. Drawn numbers belong to a round (UNIQUE per `round_id, number`). Marks are derived from card + round's drawn numbers, never stored. Win rules are pure functions in a single `WIN_RULES` map; win is re-evaluated after each number, undo, and rule switch. `null` in a card grid is the free space and counts as marked.
 - **Sync:** whole-game snapshots flagged pending in IndexedDB, client-generated UUIDs, idempotent RPC; an op-level `syncQueue` only if snapshots stop being enough (§8.1). Don't rely on background sync events.
 - **No image storage:** card photos are only OCR input; they're discarded, never saved locally or remotely.
 - **24h retention:** `expires_at` set server-side; Supabase Cron (every 15 min) + Edge Function deletes DB rows idempotently; the client also purges expired games locally, even offline.

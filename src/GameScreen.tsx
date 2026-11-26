@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import { cardsWith, drawNumber, newRound, progress, RULE_LABELS, setRule, undoNumber, winningCards, type BingoCard, type Game, type WinRule } from './engine'
-import { Button, CardGrid, RoundPicker, RuleOptions, Sheet, SyncStatus, Toast, type ToastData } from './ui'
+import { isMuted, play, setMuted } from './sound'
+import { Button, CardGrid, Confetti, RoundPicker, RuleOptions, Sheet, SyncStatus, Toast, type ToastData } from './ui'
 import { Icon, type IconName } from './icons'
 
 type Panel = 'history' | 'number' | 'config' | 'newRound' | null
@@ -10,6 +11,7 @@ export function GameScreen({ game, setGame, onManageCards, onChangeGame }: { gam
   const [view, setView] = useState<'carousel' | 'grid'>('carousel')
   const [current, setCurrent] = useState(0)
   const [toast, setToast] = useState<ToastData | null>(null)
+  const [muted, setMutedState] = useState(isMuted)
   const slides = useRef<(HTMLElement | null)[]>([])
   const closeToast = useCallback(() => setToast(null), [])
   const closePanel = useCallback(() => setPanel(null), [])
@@ -19,7 +21,10 @@ export function GameScreen({ game, setGame, onManageCards, onChangeGame }: { gam
   const last = round.drawn.at(-1)
   const winners = winningCards(game.cards, round)
   const toastId = useRef(0)
-  const say = (tone: ToastData['tone'], text: string) => setToast({ id: ++toastId.current, tone, text })
+  const say = (tone: ToastData['tone'], text: string) => {
+    setToast({ id: ++toastId.current, tone, text })
+    play(tone)
+  }
 
   const goTo = (i: number) => {
     setCurrent(i)
@@ -71,6 +76,7 @@ export function GameScreen({ game, setGame, onManageCards, onChangeGame }: { gam
   return (
     <div className="-m-4 flex min-h-dvh flex-col">
       <Toast toast={toast} onDone={closeToast} />
+      {toast?.tone === 'bingo' && <Confetti key={toast.id} />}
 
       <header className="flex items-center gap-3 bg-roxo px-4 py-3 text-white">
         <div className="min-w-0 flex-1">
@@ -204,6 +210,17 @@ export function GameScreen({ game, setGame, onManageCards, onChangeGame }: { gam
         <Sheet title="Regra da rodada" onClose={closePanel}>
           <RuleOptions value={round.rule} onPick={changeRule} />
           <div className="mt-4 grid grid-cols-2 gap-2">
+            <Button
+              variant="ghost"
+              className="col-span-2"
+              aria-pressed={!muted}
+              onClick={() => {
+                setMuted(!muted)
+                setMutedState(!muted)
+              }}
+            >
+              Sons: {muted ? 'desligados' : 'ligados'}
+            </Button>
             <Button variant="ghost" onClick={onManageCards}>
               Cartelas
             </Button>

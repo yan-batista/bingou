@@ -95,7 +95,7 @@ Quando um número for informado:
 2. Marcar automaticamente todas as ocorrências desse número.
 3. Destacar visualmente os números encontrados.
 4. Atualizar o progresso das cartelas.
-5. Mostrar uma confirmação visual e sonora opcional.
+5. Mostrar uma confirmação visual e sonora (os sons podem ser desligados no menu Regra).
 
 Exemplo de feedback:
 
@@ -132,14 +132,15 @@ Exemplo de partida que acabou tendo 5 rodadas:
 Requisitos:
 
 - Não há configuração de rodadas ao criar a partida: o número de rodadas é aberto.
-- Ao iniciar a partida e a cada "Nova rodada", o usuário escolhe a regra daquela rodada ("Linha ou coluna" ou "Cartela cheia").
+- Ao iniciar a partida e a cada "Nova rodada", o usuário escolhe a regra daquela rodada ("Linha ou coluna", "Diagonal", "Quatro cantos" ou "Cartela cheia").
 - Iniciar uma nova rodada sem que nenhuma cartela tenha batido é permitido, com um aviso de que os números sorteados serão zerados.
 - A qualquer momento, o usuário pode trocar a regra da rodada atual, pois quem comanda o bingo pode mudar a regra na hora.
 - Ao trocar a regra, as cartelas são reavaliadas imediatamente com os números já sorteados na rodada.
 - Cada rodada tem seus próprios números sorteados; ao iniciar uma nova rodada, as marcações são zeradas.
 - As cartelas cadastradas continuam valendo para todas as rodadas da partida.
 - O espaço livre (centro da cartela, quando existir) conta como marcado.
-- Novas regras (ex.: diagonal, quatro cantos) devem poder ser adicionadas no futuro sem mudar o restante do aplicativo.
+- "Diagonal": completar uma das duas diagonais (só em cartelas quadradas). "Quatro cantos": marcar os quatro cantos.
+- Novas regras devem poder ser adicionadas sem mudar o restante do aplicativo.
 
 ## 8. Detecção de bingo
 
