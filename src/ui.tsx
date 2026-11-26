@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { useEffect, useRef, useSyncExternalStore, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { RULE_LABELS, type BingoCard, type WinRule } from './engine'
 import { Icon } from './icons'
 import { isPending, subscribe } from './sync'
@@ -90,18 +90,41 @@ export function CardGrid({ card, drawn, last, compact }: { card: BingoCard; draw
   )
 }
 
-/** Painel que sobe da parte de baixo; fecha tocando fora ou com Esc. */
+/** Painel que sobe da parte de baixo; fecha no X, tocando fora, arrastando o topo para baixo, com Esc ou com o voltar do Android. */
 export function Sheet({ title, onClose, children }: { title: ReactNode; onClose: () => void; children: ReactNode }) {
+  const close = useRef(onClose)
+  const startY = useRef(0)
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+    close.current = onClose
+  })
+  useEffect(() => {
+    // CloseWatcher cobre Esc e o voltar do Android sem mexer no histórico.
+    // shortcut: sem CloseWatcher (Firefox, Safari) só o Esc; usar history.pushState se o voltar for necessário neles.
+    if ('CloseWatcher' in window) {
+      const watcher = new (window.CloseWatcher as new () => EventTarget & { destroy(): void })()
+      watcher.addEventListener('close', () => close.current())
+      return () => watcher.destroy()
+    }
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close.current()
+    addEventListener('keydown', onKey)
+    return () => removeEventListener('keydown', onKey)
+  }, [])
   return (
     <div role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined} className="fixed inset-0 z-30 flex items-end justify-center bg-tinta/70" onClick={onClose}>
-      <div className="sleeve animate-sheet max-h-dvh w-full max-w-lg overflow-y-auto rounded-t-2xl border-b-0 p-5 pb-8" onClick={(e) => e.stopPropagation()}>
-        <div className="mx-auto -mt-2 mb-3 h-1.5 w-12 rounded-full bg-tinta/30" aria-hidden />
-        <h2 className="mb-4 font-display text-3xl text-balance">{title}</h2>
+      <div className="sleeve animate-sheet max-h-[85dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-2xl border-b-0 p-5 pb-8" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="-mx-5 -mt-5 mb-4 touch-none px-5 pt-3"
+          onTouchStart={(e) => (startY.current = e.touches[0].clientY)}
+          onTouchEnd={(e) => e.changedTouches[0].clientY - startY.current > 60 && onClose()}
+        >
+          <div className="mx-auto mb-2 h-1.5 w-12 rounded-full bg-tinta/30" aria-hidden />
+          <div className="flex items-start justify-between gap-3">
+            <h2 className="font-display text-3xl text-balance">{title}</h2>
+            <button type="button" aria-label="Fechar" onClick={onClose} className="grid size-11 shrink-0 place-items-center rounded-full border-3 border-tinta text-xl font-extrabold">
+              ✕
+            </button>
+          </div>
+        </div>
         {children}
       </div>
     </div>

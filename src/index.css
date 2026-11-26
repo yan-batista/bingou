@@ -16,6 +16,8 @@
 html {
   background: var(--color-mata);
   color-scheme: light;
+  /* arrastar para baixo não pode recarregar a página no meio do jogo */
+  overscroll-behavior-y: none;
 }
 
 body {
