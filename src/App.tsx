@@ -52,8 +52,9 @@ export default function App() {
         <CardReview
           key={image ? image.name + image.lastModified : 'manual'}
           image={image}
-          onCancel={() => setScreen('cards')}
+          onCancel={() => (setImage(null), setScreen('cards'))}
           onSave={(numbers) => {
+            setImage(null)
             setGame({ ...game, cards: [...game.cards, { id: crypto.randomUUID(), name: nextCardName(game), numbers }] })
             setScreen('cards')
           }}

@@ -33,13 +33,14 @@ All docs and the entire UI are in Brazilian Portuguese. Code identifiers are in 
 
 Bingou is a mobile-first, offline-first PWA that OCRs photographed bingo cards and auto-marks drawn numbers.
 
-- **Stack:** React + TypeScript + Tailwind, PWA with Workbox, IndexedDB locally, Supabase (Postgres, Storage, Cron, Edge Functions) remotely, Tesseract.js or similar for OCR.
+- **Stack:** React + TypeScript + Tailwind, PWA with Workbox, IndexedDB locally, Supabase (Postgres, Cron, Edge Functions) remotely, Tesseract.js or similar for OCR.
 - **IndexedDB is the operational source of truth during play;** Supabase is a remote copy. The checking engine runs entirely on the client and must never block on the network.
 - **OCR is decoupled from the checking engine.** OCR output is never final until the user confirms/corrects it.
 - **Game model:** a game (`partida`) owns cards and an ordered list of rounds (`rodadas`). The number of rounds isn't known up front: each round is created on demand with the win rule (`ROW_OR_COLUMN` | `FULL_CARD`) the user picks at that moment (`RoundPicker`), stored on the round and switchable at any time. Drawn numbers belong to a round (UNIQUE per `round_id, number`). Marks are derived from card + round's drawn numbers, never stored. Win rules are pure functions in a single `WIN_RULES` map; win is re-evaluated after each number, undo, and rule switch. `null` in a card grid is the free space and counts as marked.
 - **Sync:** persistent `syncQueue` in IndexedDB, client-generated UUIDs, idempotent ops, explicit undo ops (never silently delete pending ops). Don't rely on background sync events.
-- **24h retention:** `expires_at` set server-side; Supabase Cron (every 15 min) + Edge Function deletes Storage images and DB rows idempotently; the client also purges expired games locally, even offline.
-- **Security:** private `bingo-cards` bucket, RLS, no admin credentials in the frontend; UUIDs are not authorization.
+- **No image storage:** card photos are only OCR input; they're discarded, never saved locally or remotely.
+- **24h retention:** `expires_at` set server-side; Supabase Cron (every 15 min) + Edge Function deletes DB rows idempotently; the client also purges expired games locally, even offline.
+- **Security:** RLS, no admin credentials in the frontend; UUIDs are not authorization.
 
 ## Diagrams
 

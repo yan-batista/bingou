@@ -25,7 +25,7 @@ A arquitetura deve seguir cinco princípios:
 1. **Offline-first:** o aplicativo deve funcionar mesmo sem conexão com a internet.
 2. **Persistência:** nenhuma informação da partida deve ser perdida por atualização da página, fechamento do navegador ou queda de conexão.
 3. **Sincronização:** os dados locais devem ser sincronizados automaticamente com o servidor quando houver conexão.
-4. **Privacidade:** imagens e informações das partidas devem ser armazenadas com segurança e removidas após 24 horas.
+4. **Privacidade:** as imagens das cartelas não são armazenadas (só servem para extrair os números); as informações das partidas devem ser armazenadas com segurança e removidas após 24 horas.
 5. **Simplicidade:** o usuário deve conseguir começar uma partida com poucos passos.
 
 # 2. Stack tecnológica
@@ -36,14 +36,13 @@ A arquitetura deve seguir cinco princípios:
 | Linguagem             | TypeScript                          | Tipagem e organização                     |
 | Estilização           | Tailwind CSS                        | Design responsivo                         |
 | Aplicação             | PWA                                 | Instalação e funcionamento offline        |
-| Persistência local    | IndexedDB                           | Dados e imagens offline                   |
+| Persistência local    | IndexedDB                           | Dados offline                            |
 | Service Worker        | Workbox                             | Cache e recursos offline                  |
 | Backend               | Supabase                            | Infraestrutura de backend                 |
 | Banco de dados        | PostgreSQL                          | Partidas e cartelas                       |
-| Armazenamento         | Supabase Storage                    | Imagens das cartelas                      |
 | OCR                   | Tesseract.js ou visão computacional | Reconhecimento dos números                |
 | Rotinas agendadas     | Supabase Cron                       | Limpeza automática                        |
-| Processamento backend | Supabase Edge Functions             | Exclusão de arquivos e tarefas auxiliares |
+| Processamento backend | Supabase Edge Functions             | Exclusão de partidas expiradas           |
 
 A arquitetura deve manter a lógica de reconhecimento de cartelas independente da lógica de conferência dos números.
 
@@ -77,11 +76,9 @@ flowchart TD
     I <--> J[Supabase]
 
     J --> K[PostgreSQL]
-    J --> L[Supabase Storage]
 
     M[Supabase Cron] --> N[Edge Function de limpeza]
     N --> K
-    N --> L
 
     O[Service Worker] --> B
 ```
@@ -118,6 +115,8 @@ Após a captura, o sistema deverá:
 5. Mapear os números para suas respectivas posições.
 6. Construir uma representação digital da cartela.
 7. Solicitar confirmação do usuário.
+
+A imagem é usada apenas para o OCR: ela é processada em memória e descartada, sem ser gravada no IndexedDB nem enviada ao servidor. Apenas a representação digital da cartela é guardada.
 
 O reconhecimento não deve ser considerado definitivo sem validação.
 
@@ -286,7 +285,6 @@ O IndexedDB será utilizado para manter os dados da partida no dispositivo.
 Ele deverá armazenar:
 
 - Identificação das partidas.
-- Imagens das cartelas.
 - Representação digital das cartelas.
 - Rodadas e suas regras de vitória.
 - Números sorteados de cada rodada.
@@ -303,10 +301,7 @@ Sugestão de stores:
 | cards        | Cartelas            |
 | rounds       | Rodadas e regras    |
 | drawnNumbers | Números sorteados   |
-| images       | Imagens originais   |
 | syncQueue    | Operações pendentes |
-
-As imagens devem ser armazenadas como Blob, evitando conversões desnecessárias para Base64.
 
 ## 6.2. Service Worker
 
@@ -371,7 +366,6 @@ Armazena as cartelas de cada partida.
 | ---------- | ----------- | ---------------------------- |
 | id         | UUID        | Identificador da cartela     |
 | game_id    | UUID        | Referência à partida         |
-| image_path | TEXT        | Caminho da imagem no Storage |
 | numbers    | JSONB       | Números reconhecidos         |
 | created_at | TIMESTAMPTZ | Data de criação              |
 
@@ -432,7 +426,6 @@ erDiagram
     CARDS {
         uuid id PK
         uuid game_id FK
-        text image_path
         jsonb numbers
     }
 
@@ -444,28 +437,6 @@ erDiagram
         timestamptz created_at
     }
 ```
-
-## 7.2. Armazenamento das imagens
-
-Criar um bucket privado no Supabase Storage:
-
-`bingo-cards`
-
-As imagens não devem ser armazenadas diretamente no PostgreSQL.
-
-O banco manterá apenas o caminho do arquivo.
-
-Exemplo:
-
-```text
-bingo-cards/
-  game-uuid/
-    card-01.jpg
-    card-02.jpg
-    card-03.jpg
-```
-
-O acesso aos arquivos deverá ser feito por políticas de segurança e URLs assinadas com validade limitada, quando necessário.
 
 # 8. Sincronização entre IndexedDB e Supabase
 
@@ -527,7 +498,7 @@ A troca de regra (`SET_ROUND_RULE`) não é aditiva: em caso de conflito, preval
 
 Uma das principais regras do Bingou será manter os dados temporários de uma partida por apenas 24 horas.
 
-A política deverá valer tanto para o banco quanto para o armazenamento de imagens.
+A política vale para os dados da partida no banco e no dispositivo.
 
 ## 9.1. Expiração
 
@@ -546,12 +517,10 @@ Configurar uma rotina para executar a cada 15 minutos.
 Responsabilidades:
 
 1. Identificar partidas expiradas.
-2. Localizar as imagens associadas.
-3. Excluir as imagens do Supabase Storage.
-4. Excluir os registros das cartelas.
-5. Excluir os números sorteados.
-6. Excluir as rodadas.
-7. Excluir a partida.
+2. Excluir os registros das cartelas.
+3. Excluir os números sorteados.
+4. Excluir as rodadas.
+5. Excluir a partida.
 
 ## 9.3. Edge Function de limpeza
 
@@ -571,7 +540,7 @@ Ao abrir o aplicativo:
 
 1. Verificar as partidas armazenadas localmente.
 2. Identificar as partidas expiradas.
-3. Excluir imagens, cartelas, rodadas e números associados.
+3. Excluir cartelas, rodadas e números associados.
 4. Remover operações pendentes relacionadas às partidas expiradas.
 
 A exclusão deverá ocorrer mesmo quando o dispositivo estiver offline.
@@ -592,15 +561,11 @@ O sistema deverá seguir boas práticas de segurança.
 
 Requisitos:
 
-- Bucket de imagens privado.
 - Row Level Security (RLS).
 - Políticas de acesso por partida e usuário, conforme o modelo de autenticação adotado.
 - Não expor credenciais administrativas no frontend.
 - Utilizar HTTPS.
-- Validar arquivos enviados.
-- Limitar tamanho e formatos de imagens.
 - Proteger as Edge Functions.
-- Não disponibilizar publicamente imagens das cartelas.
 
 Para um MVP sem cadastro, pode-se utilizar um identificador de sessão e tokens de acesso controlados pelo backend. Entretanto, UUIDs não devem ser considerados mecanismos de autenticação ou autorização.
 
@@ -694,7 +659,6 @@ Prioridade máxima:
 
 - Criar projeto Supabase.
 - Criar tabelas.
-- Configurar Storage.
 - Implementar IndexedDB.
 - Persistir partidas localmente.
 - Implementar sincronização.
@@ -714,7 +678,6 @@ Prioridade máxima:
 - Implementar expiração de 24 horas.
 - Configurar Supabase Cron.
 - Criar Edge Function de exclusão.
-- Implementar exclusão do Storage.
 - Implementar limpeza local.
 - Configurar RLS.
 - Testar exclusões parciais e reexecuções.
@@ -747,7 +710,6 @@ O MVP será considerado funcional quando atender aos seguintes critérios:
 | Offline            | Conferência funciona sem internet                     |
 | Sincronização      | Dados pendentes são enviados quando a conexão retorna |
 | Expiração          | Partidas são removidas após 24 horas                  |
-| Imagens            | Arquivos expirados são removidos do Storage           |
 | Segurança          | Dados não ficam publicamente acessíveis               |
 
 # 15. Decisões arquiteturais finais
@@ -760,9 +722,9 @@ As seguintes decisões devem orientar a implementação:
 4. O motor de conferência funcionará inteiramente no cliente.
 5. O OCR será desacoplado do motor de conferência.
 6. Todas as operações offline serão registradas em uma fila persistente.
-7. O Supabase Storage armazenará as imagens originais.
+7. As imagens das cartelas não serão armazenadas: servem apenas para o OCR e são descartadas.
 8. O Supabase Cron coordenará a limpeza automática.
-9. Uma Edge Function realizará a exclusão dos arquivos e registros relacionados.
+9. Uma Edge Function realizará a exclusão dos registros relacionados.
 10. A limpeza local será independente da limpeza remota.
 11. A política de retenção será de 24 horas por partida.
 12. Cada rodada guarda sua própria regra de vitória; as regras são funções puras registradas em um único mapa.
