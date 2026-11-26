@@ -11,10 +11,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Code layout
 
-Phases 1–2 of `docs/architecture.md` §13 are implemented (PWA, op queue and expiry cleanup are phases 3–4).
+Phases 1–3 of `docs/architecture.md` §13 are implemented (expiry cleanup is phase 4).
 
 - `src/engine.ts` — pure game logic: types, `WIN_RULES`, round/draw/undo/rule-switch reducers, and `boxesToGrid` (OCR word boxes → grid). Tested in `src/engine.test.ts`.
-- `src/storage.ts` (IndexedDB, one record per game with a `synced` flag) → `src/sync.ts` (anonymous Supabase auth + `save_game` RPC with the whole game snapshot). Config is the committed `.env` (public values only).
+- `src/storage.ts` (IndexedDB, one record per game with a `synced` flag) → `src/sync.ts` (anonymous Supabase auth + `save_game` RPC with the whole game snapshot; `synced: false` is the persistent queue, retried with backoff). Config is the committed `.env` (public values only).
+- PWA: `vite-plugin-pwa` in `vite.config.ts` precaches everything, including OCR (`src/ocr.ts` bundles the Tesseract worker/core; the dictionary is `public/tesseract/`). No runtime CDN requests. The service worker only exists in `npm run build` + `npm run preview`.
 - `supabase/migrations/` — schema, RLS, `save_game` and `health` RPCs. `.github/workflows/keep-alive.yml` calls `health` daily.
 - `src/preprocess.ts` → `src/ocr.ts` — image pipeline: adaptive threshold, grid-line removal (the erased-line profile also locates the cells via `findCells`) and white padding. Cards with a grid are read cell by cell (PSM 6, digits only) — whole-image OCR merges adjacent numbers like `29 41 53` into one word. Cards without a grid fall back to sparse OCR + position clustering. Low-confidence readings are kept and flagged (`unsure`) so the review screen highlights them.
 - `src/App.tsx` — screen routing (home → cards → review → game) and the `Game` state; `CardReview.tsx` (OCR + manual correction), `GameScreen.tsx`, `ui.tsx` (shared components, brand tokens live in `src/index.css` `@theme`).
@@ -39,7 +40,7 @@ Bingou is a mobile-first, offline-first PWA that OCRs photographed bingo cards a
 - **IndexedDB is the operational source of truth during play;** Supabase is a remote copy. The checking engine runs entirely on the client and must never block on the network.
 - **OCR is decoupled from the checking engine.** OCR output is never final until the user confirms/corrects it.
 - **Game model:** a game (`partida`) owns cards and an ordered list of rounds (`rodadas`). The number of rounds isn't known up front: each round is created on demand with the win rule (`ROW_OR_COLUMN` | `FULL_CARD`) the user picks at that moment (`RoundPicker`), stored on the round and switchable at any time. Drawn numbers belong to a round (UNIQUE per `round_id, number`). Marks are derived from card + round's drawn numbers, never stored. Win rules are pure functions in a single `WIN_RULES` map; win is re-evaluated after each number, undo, and rule switch. `null` in a card grid is the free space and counts as marked.
-- **Sync:** persistent `syncQueue` in IndexedDB, client-generated UUIDs, idempotent ops, explicit undo ops (never silently delete pending ops). Don't rely on background sync events.
+- **Sync:** whole-game snapshots flagged pending in IndexedDB, client-generated UUIDs, idempotent RPC; an op-level `syncQueue` only if snapshots stop being enough (§8.1). Don't rely on background sync events.
 - **No image storage:** card photos are only OCR input; they're discarded, never saved locally or remotely.
 - **24h retention:** `expires_at` set server-side; Supabase Cron (every 15 min) + Edge Function deletes DB rows idempotently; the client also purges expired games locally, even offline.
 - **Security:** RLS, no admin credentials in the frontend; UUIDs are not authorization.

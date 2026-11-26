@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import { cardsWith, drawNumber, newRound, progress, RULE_LABELS, setRule, undoNumber, winningCards, type BingoCard, type Game, type WinRule } from './engine'
-import { Button, CardGrid, RoundPicker, RuleOptions, Sheet, Toast, type ToastData } from './ui'
+import { Button, CardGrid, RoundPicker, RuleOptions, Sheet, SyncStatus, Toast, type ToastData } from './ui'
 import { Icon, type IconName } from './icons'
 
 type Panel = 'history' | 'number' | 'config' | 'newRound' | null
@@ -87,6 +87,7 @@ export function GameScreen({ game, setGame, onManageCards, onChangeGame }: { gam
           {last ?? '–'}
         </div>
       </header>
+      <SyncStatus className="bg-roxo-escuro px-4 py-1 text-center text-white" />
 
       <div className="flex items-center justify-between px-4 pt-3">
         <h2 className="text-lg font-bold">

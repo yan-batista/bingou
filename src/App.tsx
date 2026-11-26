@@ -4,7 +4,7 @@ import { newRound, type Game } from './engine'
 import { GameScreen } from './GameScreen'
 import { allEntries, saveGame } from './storage'
 import { sync } from './sync'
-import { Button, CardGrid, Logo, RoundPicker } from './ui'
+import { Button, CardGrid, Logo, RoundPicker, SyncStatus } from './ui'
 import { Icon } from './icons'
 
 type Screen = 'home' | 'games' | 'cards' | 'review' | 'game'
@@ -21,9 +21,15 @@ export default function App() {
     allEntries()
       .then((entries) => setGames(entries.map((e) => e.game).sort((a, b) => a.createdAt - b.createdAt)))
       .catch(() => (setGames([]), setSaveFailed(true)))
+    // Sem depender de background sync: envia ao abrir, ao reconectar e ao voltar para o app.
+    const onVisible = () => document.visibilityState === 'visible' && void sync()
     window.addEventListener('online', sync)
+    document.addEventListener('visibilitychange', onVisible)
     void sync()
-    return () => window.removeEventListener('online', sync)
+    return () => {
+      window.removeEventListener('online', sync)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
   }, [])
 
   if (!games) return null
@@ -151,6 +157,7 @@ function Games({ games, onPick, onNew, onBack }: { games: Game[]; onPick: (i: nu
   return (
     <div className="flex flex-col gap-4">
       <h2 className="text-2xl font-bold">Suas partidas</h2>
+      <SyncStatus className="text-roxo-escuro/70" />
       {games.length === 0 && <p className="rounded-2xl border-2 border-dashed border-roxo/20 p-6 text-center text-lg text-roxo-escuro/70">Nenhuma partida ainda.</p>}
       <ul className="flex flex-col gap-3">
         {games.map((g, i) => (

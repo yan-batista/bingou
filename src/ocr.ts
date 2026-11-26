@@ -1,4 +1,8 @@
-import { createWorker, PSM, type Worker } from 'tesseract.js'
+import { createWorker, OEM, PSM, type Worker } from 'tesseract.js'
+// Servidos pelo próprio app (e não pela CDN padrão) para o Service Worker guardá-los.
+// Um núcleo só, com SIMD: todo navegador que o build do Vite atende tem suporte.
+import corePath from 'tesseract.js-core/tesseract-core-simd-lstm.wasm.js?url'
+import workerPath from 'tesseract.js/dist/worker.min.js?url'
 import { boxesToGrid, type Grid, type NumberBox } from './engine'
 import { preprocess, type Span } from './preprocess'
 
@@ -19,7 +23,8 @@ const toReading = (cells: Cell[][]): CardReading => ({
 })
 
 export async function recognizeCard(image: Blob, onProgress: Progress): Promise<CardReading> {
-  const worker = await createWorker('eng')
+  // langPath = public/tesseract/ (eng.traineddata.gz de @tesseract.js-data/eng, 4.0.0_best_int).
+  const worker = await createWorker('eng', OEM.LSTM_ONLY, { workerPath, corePath, langPath: '/tesseract', workerBlobURL: false })
   try {
     const { canvas, rows, cols } = await preprocess(image)
     // Cartela com grade: lê célula por célula. No modo de texto corrido, números colados viram uma "palavra" só.

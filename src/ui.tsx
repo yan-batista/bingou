@@ -1,6 +1,27 @@
-import { useEffect, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { useEffect, useSyncExternalStore, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { RULE_LABELS, type BingoCard, type WinRule } from './engine'
 import { Icon } from './icons'
+import { isPending, subscribe } from './sync'
+
+const subscribeOnline = (listener: () => void) => {
+  window.addEventListener('online', listener)
+  window.addEventListener('offline', listener)
+  return () => {
+    window.removeEventListener('online', listener)
+    window.removeEventListener('offline', listener)
+  }
+}
+
+/** Indicador de conexão e sincronização. */
+export function SyncStatus({ className = '' }: { className?: string }) {
+  const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine)
+  const pending = useSyncExternalStore(subscribe, isPending)
+  return (
+    <p role="status" className={`text-sm font-medium ${className}`}>
+      {!online ? 'Offline — seus dados estão salvos neste dispositivo' : pending ? 'Sincronização pendente' : 'Online — sincronizado'}
+    </p>
+  )
+}
 
 export function Logo({ className = '' }: { className?: string }) {
   return (

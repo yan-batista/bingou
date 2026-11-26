@@ -295,7 +295,7 @@ Ele deverá armazenar:
 
 Sugestão de stores:
 
-Na Fase 2 há um único store, `games`, com a partida inteira (cartelas, rodadas e números) e a marca `synced`.
+Há um único store, `games`, com a partida inteira (cartelas, rodadas e números) e a marca `synced`, que faz o papel de fila de sincronização. Os demais stores da tabela só serão criados se o envio por retrato deixar de bastar (§8.1).
 
 | Store        | Conteúdo            |
 | ------------ | ------------------- |
@@ -315,6 +315,7 @@ Deverá armazenar em cache:
 - Arquivos CSS.
 - Fontes.
 - Ícones.
+- Arquivos do OCR (worker, WASM e dicionário), servidos pelo próprio app, para cadastrar cartelas sem internet.
 - Recursos estáticos.
 - Página inicial da aplicação.
 
@@ -458,7 +459,9 @@ O sistema deverá implementar um serviço próprio de sincronização.
 
 ## 8.1. Estratégia
 
-**Implementação atual (Fase 2):** cada partida alterada fica marcada como pendente no IndexedDB e é enviada inteira à função `save_game`, que substitui o conteúdo remoto numa transação (idempotente; desfazer, trocar regra e remover cartela não precisam de operação própria). O envio ocorre após cada alteração, na reconexão e na abertura do app. A autenticação é anônima, e a RLS restringe cada partida ao seu dono. A fila de operações abaixo é o desenho previsto para a Fase 3, caso o envio por retrato não baste.
+**Implementação atual (Fase 3):** cada partida alterada fica marcada como pendente no IndexedDB e é enviada inteira à função `save_game`, que substitui o conteúdo remoto numa transação (idempotente; desfazer, trocar regra e remover cartela não precisam de operação própria). Essa marca é a fila persistente. O envio ocorre após cada alteração, na reconexão, na abertura do app e ao voltar para ele; se falhar, é repetido com espera crescente (5 s até 1 min). A autenticação é anônima, e a RLS restringe cada partida ao seu dono.
+
+A fila de operações descrita abaixo só será necessária se o envio por retrato deixar de bastar (por exemplo, a mesma partida editada em vários dispositivos).
 
 Cada operação local deverá possuir:
 
@@ -685,7 +688,7 @@ Prioridade máxima:
 - Configurar PWA.
 - Implementar Service Worker.
 - Disponibilizar recursos estáticos offline.
-- Implementar fila de sincronização.
+- Implementar fila de sincronização (partidas pendentes, com nova tentativa).
 - Testar queda e retorno da conexão.
 - Garantir funcionamento integral da conferência offline.
 
@@ -737,7 +740,7 @@ As seguintes decisões devem orientar a implementação:
 3. O Supabase será responsável pela persistência remota.
 4. O motor de conferência funcionará inteiramente no cliente.
 5. O OCR será desacoplado do motor de conferência.
-6. Todas as operações offline serão registradas em uma fila persistente.
+6. As alterações feitas offline ficam pendentes de forma persistente (partida marcada como não sincronizada) até a confirmação do servidor.
 7. As imagens das cartelas não serão armazenadas: servem apenas para o OCR e são descartadas.
 8. O Supabase Cron coordenará a limpeza automática.
 9. Uma Edge Function realizará a exclusão dos registros relacionados.
