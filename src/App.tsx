@@ -1,30 +1,57 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CardReview } from './CardReview'
 import { newRound, type Game } from './engine'
 import { GameScreen } from './GameScreen'
+import { allEntries, saveGame } from './storage'
+import { sync } from './sync'
 import { Button, CardGrid, Logo, RoundPicker } from './ui'
 import { Icon } from './icons'
 
 type Screen = 'home' | 'games' | 'cards' | 'review' | 'game'
 
-// shortcut: estado só em memória; recarregar a página perde a partida. Persistência em IndexedDB é a Fase 2.
 export default function App() {
   const [screen, setScreen] = useState<Screen>('home')
-  const [games, setGames] = useState<Game[]>([])
+  const [games, setGames] = useState<Game[] | null>(null) // null = carregando do IndexedDB
+  const [saveFailed, setSaveFailed] = useState(false)
   const [cur, setCur] = useState(0)
-  const game = games[cur] ?? { cards: [], rounds: [] }
-  const setGame = (g: Game) => setGames(games.map((x, i) => (i === cur ? g : x)))
   const [image, setImage] = useState<File | null>(null)
   const [picking, setPicking] = useState(false)
 
+  useEffect(() => {
+    allEntries()
+      .then((entries) => setGames(entries.map((e) => e.game).sort((a, b) => a.createdAt - b.createdAt)))
+      .catch(() => (setGames([]), setSaveFailed(true)))
+    window.addEventListener('online', sync)
+    void sync()
+    return () => window.removeEventListener('online', sync)
+  }, [])
+
+  if (!games) return null
+
+  const game: Game = games[cur] ?? { id: '', createdAt: 0, cards: [], rounds: [] }
+  const persist = (g: Game) => void saveGame(g).then(() => (setSaveFailed(false), sync()), () => setSaveFailed(true))
+  const setGame = (g: Game) => (setGames(games.map((x, i) => (i === cur ? g : x))), persist(g))
+  const newGame = () => {
+    const g: Game = { id: crypto.randomUUID(), createdAt: Date.now(), cards: [], rounds: [] }
+    setGames([...games, g])
+    persist(g)
+    setCur(games.length)
+    setScreen('cards')
+  }
+
   return (
     <main className="mx-auto flex min-h-dvh max-w-lg flex-col p-4">
+      {saveFailed && (
+        <p role="alert" className="mb-2 rounded-xl bg-red-100 p-3 font-semibold text-red-800">
+          Não foi possível salvar neste aparelho. Não feche nem atualize a página.
+        </p>
+      )}
       {screen === 'home' && <Home onStart={() => setScreen('games')} />}
       {screen === 'games' && (
         <Games
           games={games}
           onPick={(i) => (setCur(i), setScreen(games[i].rounds.length ? 'game' : 'cards'))}
-          onNew={() => (setGames([...games, { cards: [], rounds: [] }]), setCur(games.length), setScreen('cards'))}
+          onNew={newGame}
           onBack={() => setScreen('home')}
         />
       )}
@@ -127,7 +154,7 @@ function Games({ games, onPick, onNew, onBack }: { games: Game[]; onPick: (i: nu
       {games.length === 0 && <p className="rounded-2xl border-2 border-dashed border-roxo/20 p-6 text-center text-lg text-roxo-escuro/70">Nenhuma partida ainda.</p>}
       <ul className="flex flex-col gap-3">
         {games.map((g, i) => (
-          <li key={i}>
+          <li key={g.id}>
             <button type="button" className="w-full rounded-2xl bg-white p-4 text-left ring-1 ring-roxo/10" onClick={() => onPick(i)}>
               <span className="block font-bold">Partida {i + 1}</span>
               <span className="text-roxo-escuro/70">{g.cards.length} cartela(s) · {g.rounds.length} rodada(s)</span>

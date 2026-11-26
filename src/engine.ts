@@ -14,6 +14,8 @@ export interface Round {
 }
 
 export interface Game {
+  id: string
+  createdAt: number
   cards: BingoCard[]
   rounds: Round[] // a última é a rodada atual
 }

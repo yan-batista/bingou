@@ -11,9 +11,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Code layout
 
-Phase 1 (MVP) of `docs/architecture.md` §13 is implemented; state is in-memory only (IndexedDB/Supabase/PWA are phases 2–4).
+Phases 1–2 of `docs/architecture.md` §13 are implemented (PWA, op queue and expiry cleanup are phases 3–4).
 
 - `src/engine.ts` — pure game logic: types, `WIN_RULES`, round/draw/undo/rule-switch reducers, and `boxesToGrid` (OCR word boxes → grid). Tested in `src/engine.test.ts`.
+- `src/storage.ts` (IndexedDB, one record per game with a `synced` flag) → `src/sync.ts` (anonymous Supabase auth + `save_game` RPC with the whole game snapshot). Config is the committed `.env` (public values only).
+- `supabase/migrations/` — schema, RLS, `save_game` and `health` RPCs. `.github/workflows/keep-alive.yml` calls `health` daily.
 - `src/preprocess.ts` → `src/ocr.ts` — image pipeline: adaptive threshold, grid-line removal (the erased-line profile also locates the cells via `findCells`) and white padding. Cards with a grid are read cell by cell (PSM 6, digits only) — whole-image OCR merges adjacent numbers like `29 41 53` into one word. Cards without a grid fall back to sparse OCR + position clustering. Low-confidence readings are kept and flagged (`unsure`) so the review screen highlights them.
 - `src/App.tsx` — screen routing (home → cards → review → game) and the `Game` state; `CardReview.tsx` (OCR + manual correction), `GameScreen.tsx`, `ui.tsx` (shared components, brand tokens live in `src/index.css` `@theme`).
 

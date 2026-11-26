@@ -295,6 +295,8 @@ Ele deverá armazenar:
 
 Sugestão de stores:
 
+Na Fase 2 há um único store, `games`, com a partida inteira (cartelas, rodadas e números) e a marca `synced`.
+
 | Store        | Conteúdo            |
 | ------------ | ------------------- |
 | games        | Partidas            |
@@ -357,6 +359,7 @@ Armazena as partidas.
 | created_at | TIMESTAMPTZ | Data de criação          |
 | expires_at | TIMESTAMPTZ | Data de expiração        |
 | status     | TEXT        | Estado da partida        |
+| owner_id   | UUID        | Usuário anônimo dono     |
 
 ### cards
 
@@ -366,6 +369,7 @@ Armazena as cartelas de cada partida.
 | ---------- | ----------- | ---------------------------- |
 | id         | UUID        | Identificador da cartela     |
 | game_id    | UUID        | Referência à partida         |
+| name       | TEXT        | Nome da cartela              |
 | numbers    | JSONB       | Números reconhecidos         |
 | created_at | TIMESTAMPTZ | Data de criação              |
 
@@ -394,6 +398,7 @@ Armazena os números sorteados de cada rodada.
 | game_id    | UUID        | Referência à partida |
 | round_id   | UUID        | Referência à rodada  |
 | number     | INTEGER     | Número sorteado      |
+| position   | INTEGER     | Ordem de sorteio     |
 | created_at | TIMESTAMPTZ | Data do registro     |
 
 Deve existir uma restrição UNIQUE para `(round_id, number)`, impedindo duplicidade dentro da rodada. O mesmo número pode ser sorteado novamente em outra rodada.
@@ -413,6 +418,7 @@ erDiagram
         timestamptz created_at
         timestamptz expires_at
         text status
+        uuid owner_id
     }
 
     ROUNDS {
@@ -426,6 +432,7 @@ erDiagram
     CARDS {
         uuid id PK
         uuid game_id FK
+        text name
         jsonb numbers
     }
 
@@ -434,15 +441,24 @@ erDiagram
         uuid game_id FK
         uuid round_id FK
         integer number
+        integer position
         timestamptz created_at
     }
 ```
+
+## 7.2. Rota de saúde
+
+`GET /rest/v1/rpc/health` consulta o banco. O GitHub Actions a chama diariamente para o Supabase não pausar o projeto por inatividade.
+
+---
 
 # 8. Sincronização entre IndexedDB e Supabase
 
 O sistema deverá implementar um serviço próprio de sincronização.
 
 ## 8.1. Estratégia
+
+**Implementação atual (Fase 2):** cada partida alterada fica marcada como pendente no IndexedDB e é enviada inteira à função `save_game`, que substitui o conteúdo remoto numa transação (idempotente; desfazer, trocar regra e remover cartela não precisam de operação própria). O envio ocorre após cada alteração, na reconexão e na abertura do app. A autenticação é anônima, e a RLS restringe cada partida ao seu dono. A fila de operações abaixo é o desenho previsto para a Fase 3, caso o envio por retrato não baste.
 
 Cada operação local deverá possuir:
 

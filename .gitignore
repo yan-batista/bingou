@@ -22,3 +22,11 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local tooling
+.mcp.json
+.playwright-mcp/
+.claude/settings.local.json
+supabase/.temp/
+
+# .env é versionado de propósito (só valores públicos; o keep-alive depende dele). Segredos vão em *.local.

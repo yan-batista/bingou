@@ -7,7 +7,7 @@ const grid: Grid = [
   [3, 18, 33],
 ]
 const card = { id: 'c1', name: 'Cartela 1', numbers: grid }
-const start = (rule: WinRule = 'ROW_OR_COLUMN'): Game => newRound({ cards: [card], rounds: [] }, rule)
+const start = (rule: WinRule = 'ROW_OR_COLUMN'): Game => newRound({ id: 'g1', createdAt: 0, cards: [card], rounds: [] }, rule)
 const draw = (g: Game, ns: number[]) => ns.reduce(drawNumber, g)
 
 describe('regras de vitória', () => {
