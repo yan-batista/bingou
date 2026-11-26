@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { allEntries, markSynced } from './storage'
+import { allEntries, isExpired, markSynced } from './storage'
 
 const url = import.meta.env.VITE_SUPABASE_URL
 // Tempo limite: numa rede instável, uma requisição presa travaria todos os envios seguintes.
@@ -20,7 +20,7 @@ export function subscribe(listener: () => void) {
 
 /** Devolve false se alguma partida continua pendente. */
 async function push() {
-  const pending = (await allEntries()).filter((e) => !e.synced)
+  const pending = (await allEntries()).filter((e) => !e.synced && !isExpired(e))
   if (!pending.length) return true
   if (!client) return false
   const { data, error } = await client.auth.getSession()
@@ -30,12 +30,13 @@ async function push() {
     if (error) throw error
   }
   let ok = true
-  for (const { game } of pending) {
-    const { error } = await client.rpc('save_game', { game })
+  for (const { game, expiresAt } of pending) {
+    // Com expiresAt, o servidor não recria uma partida que já excluiu (devolve null).
+    const { data, error } = await client.rpc('save_game', { game: { ...game, expiresAt } })
     if (error) {
       ok = false
       console.warn('Falha ao sincronizar a partida', game.id, error.message)
-    } else await markSynced(game)
+    } else await markSynced(game, data ? Date.parse(data) : undefined)
   }
   return ok
 }

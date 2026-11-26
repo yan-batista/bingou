@@ -6,6 +6,7 @@ vi.mock('@supabase/supabase-js', () => ({
 }))
 let synced = false
 vi.mock('./storage', () => ({
+  isExpired: () => false,
   allEntries: async () => [{ game: { id: 'g1' }, synced }],
   markSynced: async () => void (synced = true),
 }))

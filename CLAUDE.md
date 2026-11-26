@@ -11,7 +11,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Code layout
 
-Phases 1–3 of `docs/architecture.md` §13 are implemented (expiry cleanup is phase 4).
+Phases 1–4 of `docs/architecture.md` §13 are implemented. Expiry: `supabase/functions/cleanup` (deployed without JWT verification; checks a Vault secret) is called by pg_cron; the client purges via `purgeExpired` in `src/storage.ts`.
 
 - `src/engine.ts` — pure game logic: types, `WIN_RULES`, round/draw/undo/rule-switch reducers, and `boxesToGrid` (OCR word boxes → grid). Tested in `src/engine.test.ts`.
 - `src/storage.ts` (IndexedDB, one record per game with a `synced` flag) → `src/sync.ts` (anonymous Supabase auth + `save_game` RPC with the whole game snapshot; `synced: false` is the persistent queue, retried with backoff). Config is the committed `.env` (public values only).

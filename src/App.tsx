@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { CardReview } from './CardReview'
 import { newRound, type Game } from './engine'
 import { GameScreen } from './GameScreen'
-import { allEntries, saveGame } from './storage'
+import { allEntries, purgeExpired, saveGame } from './storage'
 import { sync } from './sync'
 import { Button, CardGrid, Logo, RoundPicker, SyncStatus } from './ui'
 import { Icon } from './icons'
@@ -18,11 +18,13 @@ export default function App() {
   const [picking, setPicking] = useState(false)
 
   useEffect(() => {
-    allEntries()
+    purgeExpired()
+      .then(allEntries)
       .then((entries) => setGames(entries.map((e) => e.game).sort((a, b) => a.createdAt - b.createdAt)))
       .catch(() => (setGames([]), setSaveFailed(true)))
     // Sem depender de background sync: envia ao abrir, ao reconectar e ao voltar para o app.
-    const onVisible = () => document.visibilityState === 'visible' && void sync()
+    // O app pode ficar dias em segundo plano: se algo expirou ao voltar, recarrega a tela já sem a partida.
+    const onVisible = () => document.visibilityState === 'visible' && void purgeExpired().then((n) => (n ? location.reload() : sync()))
     window.addEventListener('online', sync)
     document.addEventListener('visibilitychange', onVisible)
     void sync()

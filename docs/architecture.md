@@ -527,7 +527,7 @@ Ao criar uma partida:
 expires_at = now() + interval '24 hours'
 ```
 
-A data de expiração deve ser definida no servidor para evitar manipulação pelo relógio do dispositivo.
+A data de expiração deve ser definida no servidor para evitar manipulação pelo relógio do dispositivo. `save_game` a define no primeiro envio e a devolve ao app. Uma partida que já recebeu essa data não é recriada depois de excluída.
 
 ## 9.2. Supabase Cron
 
@@ -543,7 +543,7 @@ Responsabilidades:
 
 ## 9.3. Edge Function de limpeza
 
-A rotina poderá utilizar uma Supabase Edge Function para coordenar a exclusão.
+A rotina chama a Edge Function `cleanup`, que executa `delete_expired_games`: um único `delete` em `games`, com cartelas, rodadas e números removidos em cascata na mesma transação. O Cron se autentica com um segredo gerado no Supabase Vault, conferido pela função no banco.
 
 A execução deve ser protegida por autenticação interna, utilizando credenciais administrativas exclusivamente no backend.
 
@@ -564,7 +564,7 @@ Ao abrir o aplicativo:
 
 A exclusão deverá ocorrer mesmo quando o dispositivo estiver offline.
 
-Para isso, o aplicativo utilizará o horário de expiração recebido do servidor e armazenado localmente.
+Para isso, o aplicativo utilizará o horário de expiração recebido do servidor e armazenado localmente. Uma partida que nunca foi enviada expira 24 horas após a criação no aparelho. A verificação também ocorre ao voltar para o app.
 
 ## 9.5. Limites da política de exclusão
 
