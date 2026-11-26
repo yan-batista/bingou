@@ -16,23 +16,24 @@ Nome: Bingou
 
 Personalidade:
 
-- Brasileira, divertida e amigável.
-- Moderna e tecnológica.
+- Brasileira, divertida e amigável, com cara de antigamente.
+- Inspirada na Tropicália: a capa de um LP de 1968.
 - Simples e acessível para pessoas de diferentes idades.
 - Transmitir confiança e facilidade de uso.
 
-Paleta sugerida:
+Paleta (poucas cores, chapadas):
 
-- Roxo escuro: #5426A8
-- Amarelo vibrante: #FFD447
-- Laranja: #FF914D
-- Branco: #FFFFFF
-- Fundo claro: #F8F6FC
-- Verde para acertos: #36B37E
+- Verde mata (fundo): #12573A
+- Amarelo gema (ação e acerto): #F5C22B
+- Creme (papel das cartelas e painéis): #FBF3DC
+- Tinta (contornos e texto): #17130F
+- Urucum (só alfinetes, exclusões e alertas): #B92F1B
 
-Utilize tipografia arredondada, ícones simples, cantos arredondados e animações sutis.
+Tipografia: Shrikhand nos títulos e Archivo nos textos e números. Contornos grossos, sombras chapadas e animações curtas.
 
-O logotipo deve explorar a palavra "Bingou", com destaque para uma bolinha de bingo ou um elemento de cartela.
+O número marcado recebe um **alfinete** no canto, sem cobrir o número. O último número sorteado aparece no rótulo de um **disco de vinil**.
+
+O logotipo é a palavra "Bingou" em Shrikhand amarelo; o ícone é um disco com um alfinete.
 
 ## 3. Tela inicial
 
@@ -42,7 +43,7 @@ Criar uma tela inicial com:
 - Frase: "Você joga. A gente confere!"
 - Botão principal: "Começar a jogar".
 - Botão secundário: "Como funciona?"
-- Uma ilustração divertida de cartelas e bolinhas de bingo.
+- Uma ilustração de um disco saindo de uma capa em forma de cartela.
 
 ## 4. Cadastro de cartelas
 

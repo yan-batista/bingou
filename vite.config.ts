@@ -15,8 +15,8 @@ export default defineConfig({
         description: 'Você joga. A gente confere!',
         lang: 'pt-BR',
         display: 'standalone',
-        theme_color: '#5426A8',
-        background_color: '#5426A8',
+        theme_color: '#12573a',
+        background_color: '#12573a',
         icons: [
           { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },

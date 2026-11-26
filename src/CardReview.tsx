@@ -61,23 +61,23 @@ function Review({ image, onSave, onCancel }: { image: Blob | null; onSave: (g: G
 
   return (
     <div className="flex flex-col gap-4">
-      <h2 className="text-2xl font-bold">Confira sua cartela</h2>
-      {url && <img src={url} alt="Foto da cartela" className="max-h-56 w-full rounded-2xl bg-white object-contain ring-1 ring-roxo/10" />}
+      <h2 className="font-display text-3xl">Confira sua cartela</h2>
+      {url && <img src={url} alt="Foto da cartela" className="sleeve max-h-56 w-full rounded-md object-contain" />}
 
       {loading ? (
-        <div role="status" className="rounded-2xl bg-white p-5 text-center ring-1 ring-roxo/10">
-          <p className="text-lg font-semibold">Lendo os números…</p>
-          <div className="mt-3 h-3 overflow-hidden rounded-full bg-roxo/10">
-            <div className="h-full bg-laranja transition-all" style={{ width: `${Math.round(progress * 100)}%` }} />
+        <div role="status" className="sleeve rounded-md p-5 text-center">
+          <p className="text-lg font-bold">Lendo os números…</p>
+          <div className="mt-3 h-4 overflow-hidden rounded-full border-2 border-tinta">
+            <div className="h-full bg-mata transition-all" style={{ width: `${Math.round(progress * 100)}%` }} />
           </div>
         </div>
       ) : (
         <>
-          {error && <p className="rounded-xl bg-laranja/15 p-3 font-medium text-roxo-escuro">{error}</p>}
-          <p className="text-roxo-escuro/80">
+          {error && <p className="sleeve rounded-md p-3 font-semibold">{error}</p>}
+          <p className="text-lg font-medium">
             Toque em um número para corrigir. Deixe vazio para o espaço livre (★).
           </p>
-          <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+          <div className="sleeve grid gap-1 rounded-md p-2" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
             {grid.map((row, r) =>
               row.map((v, c) => (
                 <input
@@ -87,21 +87,21 @@ function Review({ image, onSave, onCancel }: { image: Blob | null; onSave: (g: G
                   value={v ?? ''}
                   placeholder="★"
                   onChange={(e) => set(r, c, e.target.value)}
-                  className={`aspect-square w-full min-w-0 rounded-lg text-center text-lg font-semibold tabular-nums ring-2 outline-none placeholder:text-roxo/50 focus:ring-roxo ${
+                  className={`aspect-square w-full min-w-0 text-center text-xl font-extrabold placeholder:text-gema ${
                     v !== null && (duplicates.has(v) || unsure.includes(`${r},${c}`))
-                      ? 'bg-laranja/20 ring-laranja'
+                      ? 'border-4 border-dashed border-urucum bg-gema/45'
                       : v === null
-                        ? 'bg-amarelo/40 ring-transparent'
-                        : 'bg-white ring-roxo/15'
+                        ? 'border-2 border-tinta bg-mata'
+                        : 'border-2 border-tinta bg-creme'
                   }`}
                 />
               )),
             )}
           </div>
           {(duplicates.size > 0 || unsure.length > 0) && (
-            <p className="rounded-xl bg-laranja/15 p-3 font-medium">Confira os números em laranja: {unsure.length > 0 ? 'leitura incerta' : ''}{unsure.length > 0 && duplicates.size > 0 ? ' ou ' : ''}{duplicates.size > 0 ? 'repetidos' : ''}.</p>
+            <p className="sleeve rounded-md p-3 font-semibold">Confira os números com borda vermelha tracejada: {unsure.length > 0 ? 'leitura incerta' : ''}{unsure.length > 0 && duplicates.size > 0 ? ' ou ' : ''}{duplicates.size > 0 ? 'repetidos' : ''}.</p>
           )}
-          <div className="grid grid-cols-2 gap-2 text-sm">
+          <div className="grid grid-cols-2 gap-3 pb-1 text-sm">
             <Button variant="ghost" className="text-base" onClick={() => resize(1, 0)}>+ Linha</Button>
             <Button variant="ghost" className="text-base" onClick={() => resize(0, 1)}>+ Coluna</Button>
             <Button variant="ghost" className="text-base" onClick={() => resize(-1, 0)} disabled={rows <= 1}>− Linha</Button>
@@ -110,7 +110,7 @@ function Review({ image, onSave, onCancel }: { image: Blob | null; onSave: (g: G
         </>
       )}
 
-      <div className="flex gap-2">
+      <div className="flex gap-3 pb-1">
         <Button variant="ghost" className="flex-1" onClick={onCancel}>Cancelar</Button>
         <Button className="flex-1" disabled={loading || values.length === 0} onClick={() => onSave(grid)}>
           Salvar cartela

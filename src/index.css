@@ -1,17 +1,48 @@
 @import 'tailwindcss';
 
+/* Capa de LP, 1968: verde mata, amarelo gema, papel creme, tinta e um vermelho só para alfinetes e exclusões. */
 @theme {
-  --color-roxo: #5426a8;
-  --color-roxo-escuro: #3a1a78;
-  --color-amarelo: #ffd447;
-  --color-laranja: #ff914d;
-  --color-fundo: #f8f6fc;
-  --color-verde: #36b37e;
-  --font-sans: 'Fredoka Variable', ui-rounded, system-ui, sans-serif;
+  --color-mata: #12573a;
+  --color-gema: #f5c22b;
+  --color-creme: #fbf3dc;
+  --color-tinta: #17130f;
+  --color-urucum: #b92f1b;
+  --font-sans: 'Archivo Variable', system-ui, sans-serif;
+  --font-display: 'Shrikhand', Georgia, serif;
+  --shadow-capa: 6px 7px 0 var(--color-tinta);
+  --shadow-botao: 0 5px 0 var(--color-tinta);
+}
+
+html {
+  background: var(--color-mata);
+  color-scheme: light;
 }
 
 body {
-  @apply bg-fundo text-roxo-escuro antialiased;
+  @apply text-creme antialiased;
+  font-variant-numeric: tabular-nums;
+}
+
+::selection { background: var(--color-gema); color: var(--color-tinta); }
+:focus-visible { outline: 3px solid var(--color-gema); outline-offset: 3px; }
+/* sobre papel o amarelo some: o foco vira tinta */
+.sleeve :focus-visible { outline-color: var(--color-tinta); }
+input { caret-color: var(--color-urucum); }
+
+/* em components para as utilidades (border-0, border-b-0…) poderem sobrescrever */
+@layer components {
+  /* superfície de papel: a "capa" onde tudo que se lê fica */
+  .sleeve {
+    background: var(--color-creme);
+    color: var(--color-tinta);
+    border: 3px solid var(--color-tinta);
+  }
+
+  /* disco de vinil: anéis chapados fazem os sulcos */
+  .vinyl {
+    background: repeating-radial-gradient(circle, var(--color-tinta) 0 3px, #3a332b 3px 4px);
+    border: 2px solid var(--color-tinta);
+  }
 }
 
 @keyframes pop {
@@ -20,6 +51,20 @@ body {
   100% { transform: scale(1); }
 }
 .animate-pop { animation: pop 0.35s ease-out both; }
+
+/* o alfinete cai e espeta */
+@keyframes pin {
+  from { transform: translate(40%, -140%) scale(1.6); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.animate-pin { animation: pin 0.4s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both; }
+
+/* o disco dá uma volta a cada número */
+@keyframes spin-once {
+  from { transform: rotate(-360deg); }
+  to { transform: rotate(0); }
+}
+.animate-disc { animation: spin-once 0.7s cubic-bezier(0.16, 1, 0.3, 1) both; }
 
 @keyframes sheet {
   from { transform: translateY(100%); }
@@ -43,6 +88,6 @@ body {
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-pop, .animate-bounce, .animate-sheet, .animate-toast { animation: none; }
+  .animate-pop, .animate-pin, .animate-disc, .animate-sheet, .animate-toast { animation: none; }
   .animate-confetti { display: none; }
 }

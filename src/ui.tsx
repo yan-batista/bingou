@@ -24,33 +24,44 @@ export function SyncStatus({ className = '' }: { className?: string }) {
 }
 
 export function Logo({ className = '' }: { className?: string }) {
+  return <h1 className={`font-display text-gema [text-shadow:0.05em_0.07em_0_var(--color-tinta)] ${className}`}>Bingou</h1>
+}
+
+/** Disco de vinil com o número no rótulo amarelo. */
+export function Disc({ n, className = '', label }: { n?: number; className?: string; label?: string }) {
   return (
-    <h1 className={`flex items-center font-bold tracking-tight ${className}`} aria-label="Bingou">
-      <span aria-hidden>Bing</span>
-      <span
-        aria-hidden
-        className="mx-0.5 inline-grid aspect-square h-[0.9em] place-items-center rounded-full bg-amarelo text-[0.55em] text-roxo shadow-[inset_0_-0.08em_0_rgba(0,0,0,0.15)]"
-      >
-        <span className="grid aspect-square h-[1.3em] place-items-center rounded-full bg-white">o</span>
+    <div className={`vinyl grid aspect-square shrink-0 place-items-center rounded-full ${className}`} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+      <span className="grid size-2/3 place-items-center rounded-full bg-gema font-extrabold text-tinta [container-type:inline-size]">
+        <span className="text-[56cqi] leading-none">{n ?? '–'}</span>
       </span>
-      <span aria-hidden>u</span>
-    </h1>
+    </div>
+  )
+}
+
+/** Alfinete espetado no canto, sem cobrir o número. */
+export function Pin({ className = '' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden className={`pointer-events-none absolute z-10 overflow-visible ${className}`}>
+      <path d="M12 13 5 22" className="stroke-tinta" strokeWidth="2.5" strokeLinecap="round" />
+      <circle cx="14" cy="10" r="8.5" className="fill-urucum stroke-tinta" strokeWidth="2" />
+      <circle cx="11.5" cy="7.5" r="2.2" className="fill-creme" />
+    </svg>
   )
 }
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-amarelo text-roxo-escuro shadow-[0_4px_0_#d9a900] active:translate-y-1 active:shadow-none',
-  secondary: 'bg-roxo text-white shadow-[0_4px_0_#3a1a78] active:translate-y-1 active:shadow-none',
-  ghost: 'bg-white text-roxo ring-2 ring-roxo/20',
-  danger: 'bg-white text-red-700 ring-2 ring-red-200',
+  primary: 'bg-gema text-tinta',
+  secondary: 'bg-mata text-creme',
+  ghost: 'bg-creme text-tinta',
+  danger: 'bg-creme text-urucum',
 }
 
 export function Button({ variant = 'primary', className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
   return (
     <button
       type="button"
-      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-4 text-lg font-semibold transition disabled:opacity-40 ${VARIANTS[variant]} ${className}`}
+      className={`inline-flex min-h-13 items-center justify-center gap-2 rounded-full border-3 border-tinta px-4 text-lg font-bold shadow-botao transition hover:brightness-105 active:translate-y-[5px] active:shadow-none disabled:pointer-events-none disabled:opacity-45 ${VARIANTS[variant]} ${className}`}
       {...props}
     />
   )
@@ -59,22 +70,19 @@ export function Button({ variant = 'primary', className = '', ...props }: Button
 export function CardGrid({ card, drawn, last, compact }: { card: BingoCard; drawn?: Set<number>; last?: number; compact?: boolean }) {
   const cols = card.numbers[0]?.length ?? 0
   return (
-    <div className={`grid ${compact ? 'gap-0.5' : 'gap-1.5'}`} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+    <div className={`grid border-tinta text-tinta ${compact ? 'border-t border-l' : 'border-t-2 border-l-2'}`} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
       {card.numbers.flat().map((v, i) => {
         const marked = v !== null && drawn?.has(v)
         return (
           <div
             key={i}
-            className={`grid aspect-square place-items-center font-semibold tabular-nums ${compact ? 'rounded text-[0.6rem]' : 'rounded-xl text-2xl'} ${
-              v === null
-                ? 'bg-amarelo/60 text-roxo'
-                : marked
-                  ? `bg-verde text-white ${v === last ? 'animate-pop ring-4 ring-amarelo' : ''}`
-                  : 'bg-white text-roxo-escuro ring-1 ring-roxo/15'
+            className={`relative grid aspect-square place-items-center border-tinta font-extrabold ${compact ? 'border-r border-b text-xs' : 'border-r-2 border-b-2 text-[1.7rem]'} ${
+              v === null ? 'bg-mata text-gema' : marked ? (v === last ? 'bg-gema' : 'bg-gema/45') : ''
             }`}
             aria-label={v === null ? 'Espaço livre' : `${v}${marked ? ', marcado' : ''}`}
           >
-            {v ?? <Icon name="star" className={compact ? 'size-2.5' : 'size-6'} />}
+            {v ?? <Icon name="star" className={compact ? 'size-3' : 'size-7'} />}
+            {marked && <Pin className={compact ? '-top-1 -right-1 size-3' : `-top-2 -right-1.5 size-7 ${v === last ? 'animate-pin' : ''}`} />}
           </div>
         )
       })}
@@ -90,10 +98,10 @@ export function Sheet({ title, onClose, children }: { title: ReactNode; onClose:
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
   return (
-    <div role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined} className="fixed inset-0 z-30 flex items-end justify-center bg-roxo-escuro/60" onClick={onClose}>
-      <div className="animate-sheet max-h-dvh overflow-y-auto w-full max-w-lg rounded-t-3xl bg-fundo p-5 pb-8" onClick={(e) => e.stopPropagation()}>
-        <div className="mx-auto -mt-2 mb-3 h-1.5 w-12 rounded-full bg-roxo/20" aria-hidden />
-        <h2 className="mb-4 text-2xl font-bold">{title}</h2>
+    <div role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined} className="fixed inset-0 z-30 flex items-end justify-center bg-tinta/70" onClick={onClose}>
+      <div className="sleeve animate-sheet max-h-dvh w-full max-w-lg overflow-y-auto rounded-t-2xl border-b-0 p-5 pb-8" onClick={(e) => e.stopPropagation()}>
+        <div className="mx-auto -mt-2 mb-3 h-1.5 w-12 rounded-full bg-tinta/30" aria-hidden />
+        <h2 className="mb-4 font-display text-3xl text-balance">{title}</h2>
         {children}
       </div>
     </div>
@@ -103,10 +111,10 @@ export function Sheet({ title, onClose, children }: { title: ReactNode; onClose:
 export type ToastData = { id: number; tone: 'hit' | 'miss' | 'warn' | 'bingo'; text: string }
 
 const TOAST_STYLES: Record<ToastData['tone'], string> = {
-  hit: 'bg-verde text-white',
-  miss: 'bg-roxo-escuro text-white',
-  warn: 'bg-laranja text-roxo-escuro',
-  bingo: 'bg-amarelo text-roxo-escuro text-lg ring-2 ring-roxo',
+  hit: 'bg-gema text-tinta',
+  miss: 'bg-tinta text-creme',
+  warn: 'bg-creme text-tinta',
+  bingo: 'bg-gema text-tinta font-display text-2xl shadow-capa',
 }
 
 /** Aviso discreto no topo; some sozinho. */
@@ -123,9 +131,9 @@ export function Toast({ toast, onDone }: { toast: ToastData | null; onDone: () =
           key={toast.id}
           type="button"
           onClick={onDone}
-          className={`animate-toast pointer-events-auto flex max-w-md items-center gap-2 rounded-2xl px-4 py-2.5 text-center font-semibold shadow-lg ${TOAST_STYLES[toast.tone]}`}
+          className={`animate-toast pointer-events-auto flex max-w-md items-center gap-2 rounded-md border-3 border-tinta px-4 py-3 text-center text-lg font-bold shadow-botao ${TOAST_STYLES[toast.tone]}`}
         >
-          {toast.tone === 'bingo' && <Icon name="trophy" className="size-6 text-roxo" />}
+          {toast.tone === 'bingo' && <Icon name="trophy" className="size-8" />}
           {toast.text}
         </button>
       )}
@@ -150,10 +158,11 @@ export function RuleOptions({ value, onPick }: { value?: WinRule; onPick: (r: Wi
           type="button"
           aria-pressed={value === undefined ? undefined : value === rule}
           onClick={() => onPick(rule)}
-          className={`rounded-2xl p-4 text-left ring-2 transition active:translate-y-0.5 ${value === rule ? 'bg-roxo text-white ring-roxo' : 'bg-white ring-roxo/15'}`}
+          className={`relative rounded-md border-3 border-tinta p-4 text-left text-tinta transition active:translate-y-0.5 ${value === rule ? 'bg-gema' : 'bg-creme hover:bg-gema/20'}`}
         >
-          <span className={`block text-xl font-bold ${value === rule ? '' : 'text-roxo'}`}>{RULE_LABELS[rule]}</span>
-          <span className={`block ${value === rule ? 'text-white/85' : 'text-roxo-escuro/75'}`}>{RULE_HINTS[rule]}</span>
+          {value === rule && <Pin className="-top-2 -right-2 size-8" />}
+          <span className="block font-display text-xl">{RULE_LABELS[rule]}</span>
+          <span className="block font-medium">{RULE_HINTS[rule]}</span>
         </button>
       ))}
     </div>
@@ -164,7 +173,7 @@ export function RuleOptions({ value, onPick }: { value?: WinRule; onPick: (r: Wi
 export function RoundPicker({ index, warning, onPick, onCancel }: { index: number; warning?: string; onPick: (r: WinRule) => void; onCancel: () => void }) {
   return (
     <Sheet title={`Rodada ${index}: como se ganha?`} onClose={onCancel}>
-      {warning && <p className="mb-3 rounded-xl bg-laranja/20 p-3 font-medium">{warning}</p>}
+      {warning && <p className="mb-4 rounded-md border-3 border-urucum p-3 font-semibold">{warning}</p>}
       <RuleOptions onPick={onPick} />
       <Button variant="ghost" className="mt-3 w-full" onClick={onCancel}>
         Cancelar
@@ -173,7 +182,7 @@ export function RoundPicker({ index, warning, onPick, onCancel }: { index: numbe
   )
 }
 
-const CONFETTI_COLORS = ['bg-amarelo', 'bg-laranja', 'bg-verde', 'bg-roxo']
+const CONFETTI_COLORS = ['bg-gema', 'bg-creme', 'bg-urucum', 'bg-gema']
 
 /** Chuva de confete do BINGOU!; puramente decorativa, não bloqueia toques. */
 export function Confetti() {
@@ -182,7 +191,7 @@ export function Confetti() {
       {Array.from({ length: 40 }, (_, i) => (
         <span
           key={i}
-          className={`animate-confetti absolute -top-4 h-3 w-2 rounded-sm ${CONFETTI_COLORS[i % 4]}`}
+          className={`animate-confetti absolute -top-4 h-3.5 w-2.5 border border-tinta ${CONFETTI_COLORS[i % 4]}`}
           style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 10) * 0.08}s` }}
         />
       ))}

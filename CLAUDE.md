@@ -18,7 +18,7 @@ Phases 1–5 of `docs/architecture.md` §13 are implemented (match history delib
 - PWA: `vite-plugin-pwa` in `vite.config.ts` precaches everything, including OCR (`src/ocr.ts` bundles the Tesseract worker/core; the dictionary is `public/tesseract/`). No runtime CDN requests. The service worker only exists in `npm run build` + `npm run preview`.
 - `supabase/migrations/` — schema, RLS, `save_game` and `health` RPCs. `.github/workflows/keep-alive.yml` calls `health` daily.
 - `src/preprocess.ts` → `src/ocr.ts` — image pipeline: adaptive threshold, grid-line removal (the erased-line profile also locates the cells via `findCells`) and white padding. Cards with a grid are read cell by cell (PSM 6, digits only) — whole-image OCR merges adjacent numbers like `29 41 53` into one word. Cards without a grid fall back to sparse OCR + position clustering. Low-confidence readings are kept and flagged (`unsure`) so the review screen highlights them.
-- `src/App.tsx` — screen routing (home → cards → review → game) and the `Game` state; `CardReview.tsx` (OCR + manual correction), `GameScreen.tsx`, `ui.tsx` (shared components, brand tokens live in `src/index.css` `@theme`).
+- `src/App.tsx` — screen routing (home → cards → review → game) and the `Game` state; `CardReview.tsx` (OCR + manual correction), `GameScreen.tsx`, `ui.tsx` (shared components, brand tokens live in `src/index.css` `@theme`; visual direction in `DESIGN.md`).
 
 ## Docs
 

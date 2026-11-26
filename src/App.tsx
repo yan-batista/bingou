@@ -3,7 +3,7 @@ import { newRound, type Game } from './engine'
 import { GameScreen } from './GameScreen'
 import { allEntries, purgeExpired, saveGame } from './storage'
 import { sync } from './sync'
-import { Button, CardGrid, Logo, RoundPicker, SyncStatus } from './ui'
+import { Button, CardGrid, Disc, Logo, Pin, RoundPicker, SyncStatus } from './ui'
 import { Icon } from './icons'
 
 // O OCR é pesado e só é usado no cadastro: fica fora do carregamento inicial (o Service Worker o guarda do mesmo jeito).
@@ -52,7 +52,7 @@ export default function App() {
   return (
     <main className="mx-auto flex min-h-dvh max-w-lg flex-col p-4">
       {saveFailed && (
-        <p role="alert" className="mb-2 rounded-xl bg-red-100 p-3 font-semibold text-red-800">
+        <p role="alert" className="sleeve mb-2 rounded-md p-3 font-bold text-urucum">
           Não foi possível salvar neste aparelho. Não feche nem atualize a página.
         </p>
       )}
@@ -111,43 +111,33 @@ const nextCardName = (game: Game) => {
   return `Cartela ${i}`
 }
 
-function Ball({ n, className }: { n: number; className: string }) {
-  return (
-    <span aria-hidden className={`absolute grid place-items-center rounded-full font-bold shadow-lg ${className}`}>
-      <span className="grid size-3/5 place-items-center rounded-full bg-white text-roxo">{n}</span>
-    </span>
-  )
-}
-
 function Home({ onStart }: { onStart: () => void }) {
   const [help, setHelp] = useState(false)
   return (
-    <div className="-m-4 flex min-h-dvh flex-col overflow-hidden bg-roxo p-6 text-white">
-      <div className="relative mx-auto my-6 aspect-square w-full max-w-72">
-        <div className="absolute inset-8 rotate-[-6deg] rounded-3xl bg-white p-3 shadow-2xl">
-          <div className="grid h-full grid-cols-5 gap-1">
-            {[7, 22, 41, 53, 68, 3, 19, null, 49, 71, 12, 28, 35, 60, 64].map((n, i) => (
-              <span key={i} className={`grid place-items-center rounded-md text-sm font-bold ${n === null ? 'bg-amarelo text-roxo' : [1, 6, 12].includes(i) ? 'bg-verde text-white' : 'bg-roxo/10 text-roxo'}`}>
-                {n ?? <Icon name="star" className="size-4" />}
-              </span>
-            ))}
-          </div>
+    <div className="-m-4 flex min-h-dvh flex-col overflow-hidden p-6">
+      {/* o disco saindo da capa */}
+      <div aria-hidden className="relative mx-auto mt-4 mb-8 aspect-square w-full max-w-80">
+        <Disc n={42} className="animate-disc absolute top-0 right-0 w-[58%]" />
+        <div className="sleeve absolute bottom-0 left-0 grid w-3/4 -rotate-3 grid-cols-4 gap-0 p-2.5 shadow-capa">
+          {[7, 22, 41, 53, 3, 19, null, 49, 12, 28, 35, 60].map((n, i) => (
+            <span key={i} className={`relative grid aspect-square place-items-center border border-tinta text-xl font-extrabold ${n === null ? 'bg-mata text-gema' : [1, 5, 9].includes(i) ? 'bg-gema' : ''}`}>
+              {n ?? <Icon name="star" className="size-5" />}
+              {[1, 5, 9].includes(i) && <Pin className="-top-1.5 -right-1.5 size-6" />}
+            </span>
+          ))}
         </div>
-        <Ball n={42} className="top-0 right-2 size-20 bg-amarelo text-2xl" />
-        <Ball n={7} className="bottom-2 left-0 size-16 bg-laranja text-xl" />
-        <Ball n={88} className="right-0 bottom-10 size-12 bg-verde text-base" />
       </div>
-      <Logo className="justify-center text-7xl" />
-      <p className="mt-2 text-center text-2xl font-medium text-amarelo">Você joga. A gente confere!</p>
-      <div className="mt-auto flex flex-col gap-3 pt-8">
-        <Button className="text-xl" onClick={onStart}>
+      <Logo className="text-center text-[5.5rem] leading-none" />
+      <p className="mt-3 text-center text-2xl font-bold text-balance">Você joga. A gente confere!</p>
+      <div className="mt-auto flex flex-col gap-4 pt-8">
+        <Button className="min-h-16 font-display text-2xl! font-normal" onClick={onStart}>
           Começar a jogar
         </Button>
         <Button variant="ghost" onClick={() => setHelp(!help)} aria-expanded={help}>
           Como funciona?
         </Button>
         {help && (
-          <ol className="list-decimal space-y-1 rounded-2xl bg-white/10 p-4 pl-9 text-lg">
+          <ol className="sleeve list-decimal space-y-1 rounded-md p-4 pl-9 text-lg font-medium">
             <li>Fotografe suas cartelas e confira os números.</li>
             <li>A cada rodada, escolha como se ganha: linha ou coluna, diagonal, quatro cantos ou cartela cheia.</li>
             <li>Digite cada número sorteado — a gente marca tudo.</li>
@@ -162,20 +152,23 @@ function Home({ onStart }: { onStart: () => void }) {
 function Games({ games, onPick, onNew, onBack }: { games: Game[]; onPick: (i: number) => void; onNew: () => void; onBack: () => void }) {
   return (
     <div className="flex flex-col gap-4">
-      <h2 className="text-2xl font-bold">Suas partidas</h2>
-      <SyncStatus className="text-roxo-escuro/70" />
-      {games.length === 0 && <p className="rounded-2xl border-2 border-dashed border-roxo/20 p-6 text-center text-lg text-roxo-escuro/70">Nenhuma partida ainda.</p>}
+      <h2 className="font-display text-4xl">Suas partidas</h2>
+      <SyncStatus className="text-creme/80" />
+      {games.length === 0 && <p className="rounded-md border-3 border-dashed border-creme/50 p-6 text-center text-lg">Nenhuma partida ainda.</p>}
       <ul className="flex flex-col gap-3">
         {games.map((g, i) => (
           <li key={g.id}>
-            <button type="button" className="w-full rounded-2xl bg-white p-4 text-left ring-1 ring-roxo/10" onClick={() => onPick(i)}>
-              <span className="block font-bold">Partida {i + 1}</span>
-              <span className="text-roxo-escuro/70">{g.cards.length} cartela(s) · {g.rounds.length} rodada(s)</span>
+            <button type="button" className="sleeve flex w-full items-center gap-4 rounded-md p-4 text-left shadow-capa active:translate-y-0.5" onClick={() => onPick(i)}>
+              <Disc n={i + 1} className="w-16" />
+              <span>
+                <span className="block font-display text-2xl">Partida {i + 1}</span>
+                <span className="font-semibold">{g.cards.length} cartela(s) · {g.rounds.length} rodada(s)</span>
+              </span>
             </button>
           </li>
         ))}
       </ul>
-      <div className="flex gap-2 pt-2">
+      <div className="flex gap-3 pt-3">
         <Button variant="ghost" className="flex-1" onClick={onBack}>Voltar</Button>
         <Button className="flex-1" onClick={onNew}>Nova partida</Button>
       </div>
@@ -193,33 +186,33 @@ function Cards({ game, onRemove, onAdd, onBack, onPlay }: { game: Game; onRemove
   }
   return (
     <div className="flex flex-col gap-4">
-      <h2 className="text-2xl font-bold">Suas cartelas</h2>
+      <h2 className="font-display text-4xl">Suas cartelas</h2>
       <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={pick} />
       <input ref={gallery} type="file" accept="image/*" hidden onChange={pick} />
-      <div className="grid grid-cols-2 gap-2">
-        <Button variant="secondary" className="flex-col gap-1 py-3 whitespace-nowrap" onClick={() => camera.current?.click()}>
+      <div className="grid grid-cols-2 gap-3">
+        <Button variant="ghost" className="flex-col gap-1 py-3 whitespace-nowrap" onClick={() => camera.current?.click()}>
           <Icon name="camera" />
           Tirar foto
         </Button>
-        <Button variant="secondary" className="flex-col gap-1 py-3 whitespace-nowrap" onClick={() => gallery.current?.click()}>
+        <Button variant="ghost" className="flex-col gap-1 py-3 whitespace-nowrap" onClick={() => gallery.current?.click()}>
           <Icon name="image" />
           Escolher imagem
         </Button>
       </div>
-      <button type="button" className="flex min-h-10 items-center justify-center gap-2 font-semibold text-roxo underline" onClick={() => onAdd(null)}>
+      <button type="button" className="flex min-h-10 items-center justify-center gap-2 font-bold underline decoration-2 underline-offset-4" onClick={() => onAdd(null)}>
         <Icon name="pencil" className="size-5" />
         Digitar números manualmente
       </button>
 
       {game.cards.length === 0 ? (
-        <p className="rounded-2xl border-2 border-dashed border-roxo/20 p-6 text-center text-lg text-roxo-escuro/70">Nenhuma cartela ainda. Adicione a primeira!</p>
+        <p className="rounded-md border-3 border-dashed border-creme/50 p-6 text-center text-lg">Nenhuma cartela ainda. Adicione a primeira!</p>
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className="flex flex-col gap-5">
           {game.cards.map((card) => (
-            <li key={card.id} className="rounded-2xl bg-white p-3 ring-1 ring-roxo/10">
+            <li key={card.id} className="sleeve rounded-md p-3 shadow-capa">
               <div className="mb-2 flex items-center justify-between">
-                <span className="font-bold">{card.name}</span>
-                <button type="button" className="flex min-h-10 items-center gap-1.5 px-2 font-semibold text-red-700" onClick={() => window.confirm(`Remover ${card.name}?`) && onRemove(card.id)}>
+                <span className="font-display text-2xl">{card.name}</span>
+                <button type="button" className="flex min-h-10 items-center gap-1.5 px-2 font-bold text-urucum" onClick={() => window.confirm(`Remover ${card.name}?`) && onRemove(card.id)}>
                   <Icon name="trash" className="size-5" />
                   Remover
                 </button>
@@ -230,7 +223,7 @@ function Cards({ game, onRemove, onAdd, onBack, onPlay }: { game: Game; onRemove
         </ul>
       )}
 
-      <div className="flex gap-2 pt-2">
+      <div className="flex gap-3 pt-3">
         <Button variant="ghost" className="flex-1" onClick={onBack}>Voltar</Button>
         <Button className="flex-1" disabled={game.cards.length === 0} onClick={onPlay}>
           {game.rounds.length ? 'Voltar ao jogo' : 'Iniciar partida'}

@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import { cardsWith, drawNumber, newRound, progress, RULE_LABELS, setRule, undoNumber, winningCards, type BingoCard, type Game, type WinRule } from './engine'
 import { isMuted, play, setMuted } from './sound'
-import { Button, CardGrid, Confetti, RoundPicker, RuleOptions, Sheet, SyncStatus, Toast, type ToastData } from './ui'
+import { Button, CardGrid, Confetti, Disc, Pin, RoundPicker, RuleOptions, Sheet, SyncStatus, Toast, type ToastData } from './ui'
 import { Icon, type IconName } from './icons'
 
 type Panel = 'history' | 'number' | 'config' | 'newRound' | null
@@ -78,42 +78,36 @@ export function GameScreen({ game, setGame, onManageCards, onChangeGame }: { gam
       <Toast toast={toast} onDone={closeToast} />
       {toast?.tone === 'bingo' && <Confetti key={toast.id} />}
 
-      <header className="flex items-center gap-3 bg-roxo px-4 py-3 text-white">
+      <header className="flex items-center gap-4 px-4 pt-4">
+        <Disc key={last ?? 'none'} n={last} className={`w-32 ${last === undefined ? '' : 'animate-disc'}`} label={last === undefined ? 'Nenhum número sorteado' : `Último número: ${last}`} />
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-white/75">Rodada {round.index}</p>
-          <p className="truncate text-lg font-bold">{RULE_LABELS[round.rule]}</p>
-        </div>
-        <div className="text-right text-sm text-white/75">
-          {round.drawn.length} {round.drawn.length === 1 ? 'sorteado' : 'sorteados'}
-        </div>
-        <div
-          className={`grid size-12 place-items-center rounded-full text-xl font-bold tabular-nums ${last === undefined ? 'bg-white/15 text-white/60' : 'bg-amarelo text-roxo-escuro'}`}
-          aria-label={last === undefined ? 'Nenhum número sorteado' : `Último número: ${last}`}
-        >
-          {last ?? '–'}
+          <h1 className="font-display text-[2rem] leading-tight text-balance">{RULE_LABELS[round.rule]}</h1>
+          <p className="mt-1 text-lg font-bold">
+            Rodada {round.index} · {round.drawn.length} {round.drawn.length === 1 ? 'sorteado' : 'sorteados'}
+          </p>
         </div>
       </header>
-      <SyncStatus className="bg-roxo-escuro px-4 py-1 text-center text-white" />
+      <SyncStatus className="px-4 pt-2 text-creme/80" />
 
-      <div className="flex items-center justify-between px-4 pt-3">
-        <h2 className="text-lg font-bold">
+      <div className="flex items-center justify-between gap-2 px-4 pt-3">
+        <h2 className="font-display text-xl">
           {view === 'carousel' ? `${game.cards[current]?.name ?? ''} · ${current + 1} de ${game.cards.length}` : `Todas as cartelas (${game.cards.length})`}
         </h2>
         <button
           type="button"
           onClick={() => (view === 'grid' ? goTo(current) : setView('grid'))}
-          className="flex min-h-10 items-center gap-1.5 rounded-xl bg-white px-3 font-semibold text-roxo ring-2 ring-roxo/15"
+          className="sleeve flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 font-bold"
         >
           <Icon name={view === 'grid' ? 'carousel' : 'grid'} className="size-5" />
           {view === 'grid' ? 'Ver uma a uma' : 'Ver todas'}
         </button>
       </div>
 
-      <div className="flex-1 pb-28">
+      <div className="flex-1 pb-32">
         {view === 'carousel' ? (
           <>
             <div
-              className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth px-4 py-3"
+              className="no-scrollbar flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth px-4 py-4"
               onScroll={(e) => {
                 const el = e.currentTarget
                 setCurrent(Math.round(el.scrollLeft / (el.firstElementChild?.clientWidth ?? el.clientWidth)))
@@ -126,23 +120,23 @@ export function GameScreen({ game, setGame, onManageCards, onChangeGame }: { gam
             {game.cards.length > 1 && (
               <div className="flex justify-center gap-2" aria-hidden>
                 {game.cards.map((c, i) => (
-                  <span key={c.id} className={`h-2 rounded-full transition-all ${i === current ? 'w-6 bg-roxo' : winners.includes(c) ? 'w-2 bg-verde' : 'w-2 bg-roxo/25'}`} />
+                  <span key={c.id} className={`h-2 rounded-full transition-all ${i === current ? 'w-6 bg-gema' : winners.includes(c) ? 'w-2 bg-gema' : 'w-2 bg-creme/40'}`} />
                 ))}
               </div>
             )}
           </>
         ) : (
-          <ul className="grid grid-cols-2 gap-3 p-4">
+          <ul className="grid grid-cols-2 gap-4 p-4">
             {game.cards.map((card, i) => {
               const p = progress(card, round.drawn)
               const pct = p.total ? Math.round((p.marked / p.total) * 100) : 0
               const won = winners.includes(card)
               return (
                 <li key={card.id}>
-                  <button type="button" onClick={() => goTo(i)} className={`w-full rounded-2xl bg-white p-2.5 text-left ring-2 ${won ? 'ring-verde' : 'ring-roxo/10'}`}>
+                  <button type="button" onClick={() => goTo(i)} className={`sleeve w-full rounded-md p-2.5 text-left ${won ? 'shadow-[0_0_0_5px_var(--color-gema)]' : 'shadow-capa'}`}>
                     <div className="mb-1.5 flex items-center justify-between gap-1">
-                      <span className="truncate font-bold">{card.name}</span>
-                      <span className={`shrink-0 text-sm font-bold ${won ? 'text-verde' : 'text-roxo'}`}>{won ? (
+                      <span className="truncate font-display">{card.name}</span>
+                      <span className={`shrink-0 text-sm font-extrabold ${won ? 'rounded-full bg-gema px-1.5' : ''}`}>{won ? (
                           <span className="flex items-center gap-1">
                             <Icon name="trophy" className="size-4" />
                             Bateu!
@@ -152,10 +146,10 @@ export function GameScreen({ game, setGame, onManageCards, onChangeGame }: { gam
                         )}</span>
                     </div>
                     <CardGrid card={card} drawn={drawn} compact />
-                    <div className="mt-2 h-2 overflow-hidden rounded-full bg-roxo/10" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${card.name}: ${p.marked} de ${p.total}`}>
-                      <div className={`h-full rounded-full ${won ? 'bg-verde' : 'bg-laranja'}`} style={{ width: `${pct}%` }} />
+                    <div className="mt-2 h-3 overflow-hidden rounded-full border-2 border-tinta" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${card.name}: ${p.marked} de ${p.total}`}>
+                      <div className={`h-full ${won ? 'bg-gema' : 'bg-mata'}`} style={{ width: `${pct}%` }} />
                     </div>
-                    <p className="mt-1 text-xs text-roxo-escuro/70">
+                    <p className="mt-1 text-sm font-semibold">
                       {p.marked} de {p.total} marcados
                     </p>
                   </button>
@@ -166,17 +160,13 @@ export function GameScreen({ game, setGame, onManageCards, onChangeGame }: { gam
         )}
       </div>
 
-      <nav aria-label="Ações do jogo" className="fixed inset-x-0 bottom-0 z-20 border-t border-roxo/10 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
-        <div className="mx-auto grid max-w-lg grid-cols-3 items-end px-4 pt-2 pb-3">
+      <nav aria-label="Ações do jogo" className="fixed inset-x-0 bottom-0 z-20 border-t-3 border-tinta bg-creme pb-[env(safe-area-inset-bottom)] text-tinta">
+        <div className="mx-auto grid max-w-lg grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 py-3">
           <NavButton icon="history" label="Histórico" onClick={() => setPanel('history')} />
-          <button
-            type="button"
-            onClick={() => setPanel('number')}
-            className="mx-auto -mt-8 grid size-20 place-items-center rounded-full bg-amarelo text-roxo-escuro shadow-[0_4px_0_#d9a900] ring-4 ring-white active:translate-y-1 active:shadow-none"
-          >
-            <Icon name="plus" className="mt-2 size-9 stroke-[2.75]" />
-            <span className="-mt-2 text-xs font-bold">Número</span>
-          </button>
+          <Button className="min-h-16 px-6 font-display text-2xl! font-normal" onClick={() => setPanel('number')}>
+            <Icon name="plus" className="size-6 stroke-[3.5]" />
+            Número
+          </Button>
           <NavButton icon="sliders" label="Regra" onClick={() => setPanel('config')} />
         </div>
       </nav>
@@ -185,19 +175,25 @@ export function GameScreen({ game, setGame, onManageCards, onChangeGame }: { gam
 
       {panel === 'history' && (
         <Sheet title={`Histórico · Rodada ${round.index}`} onClose={closePanel}>
-          <p className="mb-3 font-semibold">
+          <p className="mb-3 font-bold">
             {round.drawn.length} {round.drawn.length === 1 ? 'número sorteado' : 'números sorteados'}
           </p>
           {round.drawn.length ? (
-            <ol className="flex max-h-60 flex-wrap gap-1.5 overflow-y-auto" aria-label="Números, do mais recente">
+            <ol className="flex max-h-60 flex-wrap gap-2.5 overflow-y-auto p-2" aria-label="Números, do mais recente">
               {[...round.drawn].reverse().map((n, i) => (
-                <li key={n} className={`grid size-11 place-items-center rounded-full font-bold tabular-nums ${i === 0 ? 'bg-amarelo text-roxo-escuro' : cardsWith(game.cards, n).length ? 'bg-verde text-white' : 'bg-roxo/10 text-roxo'}`}>
+                <li key={n} className={`relative grid size-12 place-items-center rounded-full border-2 border-tinta text-lg font-extrabold ${i === 0 ? 'bg-gema' : ''}`}>
                   {n}
+                  {cardsWith(game.cards, n).length > 0 && (
+                    <>
+                      <Pin className="-top-1.5 -right-1.5 size-5" />
+                      <span className="sr-only">, nas suas cartelas</span>
+                    </>
+                  )}
                 </li>
               ))}
             </ol>
           ) : (
-            <p className="text-roxo-escuro/70">Nenhum número ainda.</p>
+            <p className="font-medium">Nenhum número ainda.</p>
           )}
           <Button variant="ghost" className="mt-4 w-full" onClick={() => (undo(), closePanel())} disabled={last === undefined}>
             <Icon name="undo" className="size-5" />
@@ -209,7 +205,7 @@ export function GameScreen({ game, setGame, onManageCards, onChangeGame }: { gam
       {panel === 'config' && (
         <Sheet title="Regra da rodada" onClose={closePanel}>
           <RuleOptions value={round.rule} onPick={changeRule} />
-          <div className="mt-4 grid grid-cols-2 gap-2">
+          <div className="mt-5 grid grid-cols-2 gap-3 pb-1">
             <Button
               variant="ghost"
               className="col-span-2"
@@ -221,13 +217,13 @@ export function GameScreen({ game, setGame, onManageCards, onChangeGame }: { gam
             >
               Sons: {muted ? 'desligados' : 'ligados'}
             </Button>
-            <Button variant="ghost" onClick={onManageCards}>
+            <Button variant="ghost" className="col-span-2" onClick={onManageCards}>
               Cartelas
             </Button>
             <Button variant="ghost" className="col-span-2" onClick={onChangeGame}>
               Trocar de partida
             </Button>
-            <Button variant="secondary" onClick={() => setPanel('newRound')}>
+            <Button variant="secondary" className="col-span-2" onClick={() => setPanel('newRound')}>
               Nova rodada
               <Icon name="arrowRight" className="size-5" />
             </Button>
@@ -250,13 +246,13 @@ export function GameScreen({ game, setGame, onManageCards, onChangeGame }: { gam
 function CardSlide({ card, drawn, last, won, ref }: { card: BingoCard; drawn: Set<number>; last?: number; won: boolean; ref: (el: HTMLElement | null) => void }) {
   const p = progress(card, [...drawn])
   return (
-    <article ref={ref} aria-label={card.name} className={`w-full shrink-0 snap-center rounded-3xl bg-white p-3 shadow-sm ring-2 ${won ? 'ring-verde' : 'ring-roxo/10'}`}>
+    <article ref={ref} aria-label={card.name} className={`sleeve w-full shrink-0 snap-center rounded-md p-3 ${won ? 'shadow-[0_0_0_6px_var(--color-gema)]' : ''}`}>
       <CardGrid card={card} drawn={drawn} last={last} />
       <div className="mt-3 flex items-center gap-3">
-        <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-roxo/10">
-          <div className={`h-full rounded-full transition-all ${won ? 'bg-verde' : 'bg-laranja'}`} style={{ width: `${p.total ? (p.marked / p.total) * 100 : 0}%` }} />
+        <div className="h-3.5 flex-1 overflow-hidden rounded-full border-2 border-tinta">
+          <div className={`h-full transition-all ${won ? 'bg-gema' : 'bg-mata'}`} style={{ width: `${p.total ? (p.marked / p.total) * 100 : 0}%` }} />
         </div>
-        <span className={`text-sm font-bold ${won ? 'text-verde' : 'text-roxo'}`}>{won ? (
+        <span className={`text-base font-extrabold ${won ? 'rounded-full bg-gema px-2' : ''}`}>{won ? (
           <span className="flex items-center gap-1">
             <Icon name="trophy" className="size-4" />
             Bateu!
@@ -271,7 +267,7 @@ function CardSlide({ card, drawn, last, won, ref }: { card: BingoCard; drawn: Se
 
 function NavButton({ icon, label, onClick }: { icon: IconName; label: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-2xl font-semibold text-roxo active:bg-roxo/10">
+    <button type="button" onClick={onClick} className="flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-md font-bold active:bg-gema/40">
       <Icon name={icon} className="size-7" />
       {label}
     </button>
@@ -301,9 +297,9 @@ function NumberSheet({ onConfirm, onClose }: { onConfirm: (n: number) => void; o
           placeholder="––"
           value={entry}
           onChange={(e) => setEntry(e.target.value.replace(/\D/g, '').slice(0, 2))}
-          className="min-w-0 flex-1 rounded-2xl bg-white py-2 text-center text-5xl font-bold tabular-nums ring-2 ring-roxo/20 outline-none placeholder:text-roxo/30 focus:ring-roxo"
+          className="min-w-0 flex-1 rounded-md border-3 border-tinta bg-creme py-2 text-center text-6xl font-extrabold placeholder:text-tinta/55"
         />
-        <button type="submit" disabled={!valid} className="w-24 rounded-2xl bg-verde text-xl font-bold text-white disabled:opacity-40">
+        <button type="submit" disabled={!valid} className="w-24 rounded-md border-3 border-tinta bg-gema font-display text-2xl disabled:opacity-45">
           OK
         </button>
       </form>

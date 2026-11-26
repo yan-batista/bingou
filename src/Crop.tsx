@@ -40,18 +40,18 @@ export function Crop({ image, onDone, onCancel }: { image: File; onDone: (b: Blo
 
   return (
     <div className="flex flex-col gap-4">
-      <h2 className="text-2xl font-bold">Selecione a grade</h2>
-      <p className="text-roxo-escuro/80">Arraste sobre a foto para marcar só a grade de números (sem título nem bordas).</p>
+      <h2 className="font-display text-3xl">Selecione a grade</h2>
+      <p className="text-lg font-medium">Arraste sobre a foto para marcar só a grade de números (sem título nem bordas).</p>
       <div className="relative mx-auto touch-none select-none" onPointerDown={down} onPointerMove={move} onPointerUp={() => (start.current = null)}>
-        <img ref={img} src={url} alt="Foto da cartela" draggable={false} className="block max-h-[60vh] max-w-full rounded-2xl" />
+        <img ref={img} src={url} alt="Foto da cartela" draggable={false} className="block max-h-[60vh] max-w-full" />
         {box && (
           <div
-            className="pointer-events-none absolute border-2 border-laranja bg-laranja/20"
+            className="pointer-events-none absolute border-4 border-gema bg-gema/20 outline-2 outline-tinta"
             style={{ left: `${box.x0 * 100}%`, top: `${box.y0 * 100}%`, width: `${(box.x1 - box.x0) * 100}%`, height: `${(box.y1 - box.y0) * 100}%` }}
           />
         )}
       </div>
-      <div className="flex gap-2">
+      <div className="flex gap-3 pb-1">
         <Button variant="ghost" className="flex-1" onClick={onCancel}>Cancelar</Button>
         <Button className="flex-1" onClick={confirm}>{valid ? 'Ler seleção' : 'Usar foto inteira'}</Button>
       </div>
